@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Check, MonitorOff } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, mediaSrc } from "@/lib/api";
+import ScheduleCard from "@/components/admin/ScheduleCard";
 
 export default function IdleSettings({ media, reloadStatus }) {
   const [current, setCurrent] = useState(undefined);
@@ -38,6 +39,7 @@ export default function IdleSettings({ media, reloadStatus }) {
           </button>
         ))}
       </div>
+      <ScheduleCard reloadStatus={reloadStatus} />
     </div>
   );
 }

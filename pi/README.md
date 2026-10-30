@@ -47,6 +47,15 @@ Regler: samma tagg under pågående uppspelning gör ingenting; en annan tagg av
 uppspelning; samma tagg igen efter att uppspelningen är klar startar om den. En tagg som ligger kvar
 på läsaren räknas bara en gång – lyft och lägg tillbaka för att starta om.
 
+## Öppettider och klockan
+Under **Viloläge → Öppettider** väljer du dagar och tider då skärmen ska vara tänd. Utanför öppettiderna
+släcks skärmens bakgrundsbelysning, pågående uppspelning stoppas och taggar ignoreras (inlärning av nya
+taggar fungerar fortfarande).
+
+Pi 3 saknar batteriklocka och har inget internet. Varje gång du öppnar admin-sidan ställs därför Pi:ns
+klocka efter mobilens tid. Efter ett strömavbrott kan klockan gå fel tills någon öppnat admin-sidan –
+vill du slippa det, montera en RTC-modul (t.ex. DS3231).
+
 ## Skärmrotation
 Touch Display 2 är stående (720×1280) från fabrik. Installationen roterar till liggande med
 `ROTATE=90`. Blir bilden upp-och-ner: ändra till `270` i `/opt/mediaspelare/kiosk.conf` och kör

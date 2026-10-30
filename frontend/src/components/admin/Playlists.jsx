@@ -1,12 +1,14 @@
 import { useState } from "react";
-import { Plus, Pencil, Trash2, Play, Film, Images, Music } from "lucide-react";
+import { Plus, Pencil, Trash2, Play, Film, Images, Music, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, mediaSrc } from "@/lib/api";
 import PlaylistEditor from "@/components/admin/PlaylistEditor";
 import Confirm from "@/components/admin/Confirm";
+import PreviewDialog, { resolveDraft } from "@/components/admin/PreviewDialog";
 
-export default function Playlists({ playlists, media, tags, reload, reloadStatus }) {
+export default function Playlists({ playlists, media, tags, reload, reloadStatus, status }) {
   const [editing, setEditing] = useState(null);
+  const [preview, setPreview] = useState(null);
   const byId = Object.fromEntries(media.map((m) => [m.id, m]));
 
   const remove = async (p) => {
@@ -55,7 +57,8 @@ export default function Playlists({ playlists, media, tags, reload, reloadStatus
                   <div className="text-sky-400/80">{linked.length ? `${linked.length} tagg${linked.length > 1 ? "ar" : ""} kopplade` : "Ingen tagg kopplad"}</div>
                 </div>
                 <div className="mt-auto flex gap-1 pt-3">
-                  <IconBtn onClick={() => play(p)} testid={`playlist-play-${p.id}`} title="Spela"><Play className="h-4 w-4" /></IconBtn>
+                  <IconBtn onClick={() => setPreview(resolveDraft(p, media))} testid={`playlist-preview-${p.id}`} title="Förhandsvisa i mobilen"><Eye className="h-4 w-4" /></IconBtn>
+                  <IconBtn onClick={() => play(p)} testid={`playlist-play-${p.id}`} title="Spela på skärmen"><Play className="h-4 w-4" /></IconBtn>
                   <IconBtn onClick={() => setEditing(p)} testid={`playlist-edit-${p.id}`} title="Redigera"><Pencil className="h-4 w-4" /></IconBtn>
                   <Confirm title={`Radera "${p.name}"?`} text="Kopplade taggar blir okopplade." onConfirm={() => remove(p)}>
                     <IconBtn testid={`playlist-delete-${p.id}`} title="Radera" danger><Trash2 className="h-4 w-4" /></IconBtn>
@@ -66,7 +69,8 @@ export default function Playlists({ playlists, media, tags, reload, reloadStatus
           );
         })}
       </div>
-      {editing && <PlaylistEditor initial={editing} media={media} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
+      {preview && <PreviewDialog playlist={preview} volume={status?.volume} onClose={() => setPreview(null)} />}
+      {editing && <PlaylistEditor initial={editing} media={media} volume={status?.volume} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); reload(); }} />}
     </div>
   );
 }

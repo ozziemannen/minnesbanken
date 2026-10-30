@@ -72,9 +72,13 @@ address=/#/$AP_IP
 dhcp-option=114,http://$AP_IP/admin
 EOF
 cat > /etc/sudoers.d/mediaspelare <<EOF
-$APP_USER ALL=(root) NOPASSWD: /usr/bin/nmcli, /usr/sbin/reboot, /usr/bin/systemctl restart mediaspelare-kiosk
+$APP_USER ALL=(root) NOPASSWD: /usr/bin/nmcli, /usr/bin/date, /usr/sbin/reboot, /usr/bin/systemctl restart mediaspelare-kiosk
 EOF
 chmod 440 /etc/sudoers.d/mediaspelare
+timedatectl set-timezone "${TIMEZONE:-Europe/Stockholm}" || true
+cat > /etc/udev/rules.d/99-mediaspelare-backlight.rules <<'EOF'
+SUBSYSTEM=="backlight", RUN+="/bin/chmod 666 /sys/class/backlight/%k/bl_power /sys/class/backlight/%k/brightness"
+EOF
 
 echo "==> Tjänster"
 cat > /etc/systemd/system/mediaspelare.service <<EOF

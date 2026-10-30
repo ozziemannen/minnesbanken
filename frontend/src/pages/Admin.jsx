@@ -33,6 +33,7 @@ function useAdminData() {
     try { setStatus((await api.get("/admin/status")).data); } catch {}
   }, []);
   useEffect(() => {
+    api.post("/admin/time", { epoch_ms: Date.now() }).catch(() => {});
     reload().catch(() => {});
     reloadStatus();
     const t = setInterval(reloadStatus, 2000);

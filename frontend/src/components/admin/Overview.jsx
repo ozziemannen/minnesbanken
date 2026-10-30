@@ -11,6 +11,7 @@ const SCAN_MSG = {
   unknown: "Okänd tagg",
   no_playlist: "Taggen saknar kopplad uppspelning",
   learned: "Taggen fångades för inlärning",
+  closed: "Utanför öppettiderna – taggen ignoreras",
 };
 
 function NowPlaying({ status, onStop }) {
@@ -26,6 +27,7 @@ function NowPlaying({ status, onStop }) {
           <p className="mt-2 text-sm text-slate-400" data-testid="now-playing-subtitle">
             {playing
               ? status.tag_name ? `Startad av taggen "${status.tag_name}"` : "Startad från admin"
+              : status?.screen_off ? "Skärmen är släckt – utanför öppettiderna"
               : status?.idle ? `Visar ${status.idle.kind === "video" ? "videoloop" : "stillbild"}` : "Ingen vilobild vald – svart skärm"}
           </p>
         </div>

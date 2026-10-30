@@ -1,11 +1,12 @@
 import { useState } from "react";
-import { ArrowUp, ArrowDown, X, Plus, Images, Film } from "lucide-react";
+import { ArrowUp, ArrowDown, X, Plus, Images, Film, Eye } from "lucide-react";
 import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
 import { api, errMsg, mediaSrc, EFFECTS } from "@/lib/api";
 import MediaPicker from "@/components/admin/MediaPicker";
+import PreviewDialog, { resolveDraft } from "@/components/admin/PreviewDialog";
 
 const EMPTY = { name: "", kind: "slideshow", audio_id: null, video_id: null, length_mode: "audio", transition_ms: 1200, slides: [] };
 const field = "h-11 w-full rounded-md border border-[#2A364F] bg-[#0B0F17] px-3 text-sm text-slate-100 outline-none transition-colors focus:border-orange-500";
@@ -118,8 +119,9 @@ function SlideshowFields({ d, set, media, byId }) {
   );
 }
 
-export default function PlaylistEditor({ initial, media, onClose, onSaved }) {
+export default function PlaylistEditor({ initial, media, volume, onClose, onSaved }) {
   const [d, setD] = useState({ ...EMPTY, ...initial });
+  const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
   const set = (patch) => setD((x) => ({ ...x, ...patch }));
   const byId = Object.fromEntries(media.map((m) => [m.id, m]));
@@ -161,7 +163,11 @@ export default function PlaylistEditor({ initial, media, onClose, onSaved }) {
               {!videos.length && <p className="mt-2 text-xs text-slate-500">Ladda upp en video under fliken Media först.</p>}
             </div>
           ) : <SlideshowFields d={d} set={set} media={media} byId={byId} />}
-          <div className="flex justify-end gap-2 border-t border-[#1E293D] pt-5">
+          <div className="flex flex-wrap justify-end gap-2 border-t border-[#1E293D] pt-5">
+            <button onClick={() => setPreview(resolveDraft(d, media))} data-testid="playlist-preview-button"
+              className="mr-auto flex h-11 items-center gap-2 rounded-full border border-[#2A364F] px-5 text-sm text-slate-200 transition-colors hover:border-orange-500 hover:text-orange-400">
+              <Eye className="h-4 w-4" /> Förhandsvisa
+            </button>
             <button onClick={onClose} data-testid="playlist-cancel-button" className="h-11 rounded-full px-5 text-sm text-slate-400 transition-colors hover:text-slate-100">Avbryt</button>
             <button onClick={save} disabled={busy} data-testid="playlist-save-button"
               className="h-11 rounded-full bg-orange-500 px-6 text-sm font-semibold text-white transition-colors hover:bg-orange-600 disabled:opacity-50">
@@ -169,6 +175,7 @@ export default function PlaylistEditor({ initial, media, onClose, onSaved }) {
             </button>
           </div>
         </div>
+        {preview && <PreviewDialog playlist={preview} volume={volume} onClose={() => setPreview(null)} />}
       </DialogContent>
     </Dialog>
   );

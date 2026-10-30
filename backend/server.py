@@ -63,6 +63,7 @@ class Store:
         for key in ("media", "playlists", "tags"):
             self.data.setdefault(key, [])
         self.data.setdefault("settings", {})
+        self.data.setdefault("stats", {})
 
     def save(self):
         tmp = self.path.with_suffix(".tmp")
@@ -81,6 +82,7 @@ settings.setdefault("wifi_ssid", os.environ.get("WIFI_SSID", "Mediaspelare"))
 settings.setdefault("wifi_password", os.environ.get("WIFI_PASSWORD", "mediaspelare"))
 settings.setdefault("idle_media_id", None)
 settings.setdefault("volume", 80)
+settings.setdefault("schedule", {"enabled": False, "days": [0, 1, 2, 3, 4, 5, 6], "on": "09:00", "off": "17:00"})
 store.save()
 
 # ---------- runtime state ----------
@@ -336,6 +338,8 @@ def handle_scan(uid: str) -> dict:
     if learn["active"] and learn["expires"] > time.time():
         learn.update(active=False, captured_uid=uid)
         return {"action": "learned", "uid": uid}
+    if is_closed():
+        return {"action": "closed", "uid": uid}
     if not tag:
         return {"action": "unknown", "uid": uid}
     tag["last_seen"] = now_iso()
@@ -345,7 +349,18 @@ def handle_scan(uid: str) -> dict:
     if state["status"] == "playing" and state["tag_uid"] == uid:
         return {"action": "ignored", "uid": uid}
     start_playback(tag["playlist_id"], uid)
+    record_start(uid)
     return {"action": "started", "uid": uid, "session": state["session"]}
+
+
+def record_start(uid: str):
+    st = store.data["stats"].setdefault(uid, {"total": 0, "days": {}})
+    day = datetime.now().astimezone().date().isoformat()
+    st["total"] += 1
+    st["days"][day] = st["days"].get(day, 0) + 1
+    for old in sorted(st["days"])[:-120]:
+        del st["days"][old]
+    store.save()
 
 
 class ScanIn(BaseModel):
@@ -400,7 +415,7 @@ def idle_info() -> Optional[dict]:
 @api.get("/player/state")
 async def player_state():
     return {"status": state["status"], "session": state["session"], "playlist": resolved_playlist(state["playlist_id"]),
-            "idle": idle_info(), "volume": settings["volume"]}
+            "idle": idle_info(), "volume": settings["volume"], "screen_off": is_closed()}
 
 
 class EndedIn(BaseModel):
@@ -420,7 +435,8 @@ async def admin_status(_=Depends(require_admin)):
     tag = store.find("tags", "uid", state["tag_uid"]) if state["tag_uid"] else None
     return {**state, "playlist_name": p["name"] if p else None, "tag_name": tag["name"] if tag else None,
             "rfid_online": time.time() - rfid["last_heartbeat"] < 15, "last_scan": rfid["last_scan"],
-            "learning": learn["active"] and learn["expires"] > time.time(), "idle": idle_info(), "volume": settings["volume"]}
+            "learning": learn["active"] and learn["expires"] > time.time(), "idle": idle_info(), "volume": settings["volume"],
+            "screen_off": is_closed()}
 
 
 class VolumeIn(BaseModel):
@@ -449,7 +465,8 @@ async def backup_download(t: str):
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Länken har gått ut")
     meta = {"version": 1, "created_at": now_iso(), "media": store.data["media"], "playlists": store.data["playlists"],
-            "tags": store.data["tags"], "settings": {"idle_media_id": settings.get("idle_media_id"), "volume": settings["volume"]}}
+            "tags": store.data["tags"], "stats": store.data["stats"],
+            "settings": {"idle_media_id": settings.get("idle_media_id"), "volume": settings["volume"], "schedule": settings["schedule"]}}
     name = f"mediaspelare-backup-{datetime.now().strftime('%Y%m%d-%H%M')}.zip"
     return StreamingResponse(zip_backup(json.loads(json.dumps(meta)), MEDIA_DIR), media_type="application/zip",
                              headers={"Content-Disposition": f'attachment; filename="{name}"'})
@@ -494,7 +511,20 @@ def clean_backup(meta: dict) -> dict:
     except (TypeError, ValueError):
         volume = settings["volume"]
     idle = restored.get("idle_media_id")
-    return {"media": media, "playlists": playlists, "tags": tags, "volume": volume,
+    try:
+        schedule = ScheduleIn(**restored["schedule"]).model_dump()
+    except Exception:
+        schedule = settings["schedule"]
+    uids = {t["uid"] for t in tags}
+    raw_stats = meta.get("stats") if isinstance(meta.get("stats"), dict) else {}
+    stats = {}
+    for uid, st in raw_stats.items():
+        try:
+            if uid in uids:
+                stats[uid] = {"total": int(st["total"]), "days": {str(k): int(v) for k, v in st["days"].items()}}
+        except Exception:
+            continue
+    return {"media": media, "playlists": playlists, "tags": tags, "volume": volume, "schedule": schedule, "stats": stats,
             "idle_media_id": idle if kinds.get(idle) in ("image", "video") else None}
 
 
@@ -514,8 +544,8 @@ async def restore(file: UploadFile = File(...), _=Depends(require_admin)):
     finally:
         tmp.unlink(missing_ok=True)
     stop_playback()
-    store.data.update(media=meta["media"], playlists=meta["playlists"], tags=meta["tags"])
-    settings.update(idle_media_id=meta["idle_media_id"], volume=meta["volume"])
+    store.data.update(media=meta["media"], playlists=meta["playlists"], tags=meta["tags"], stats=meta["stats"])
+    settings.update(idle_media_id=meta["idle_media_id"], volume=meta["volume"], schedule=meta["schedule"])
     store.save()
     return {"media": len(meta["media"]), "playlists": len(meta["playlists"]), "tags": len(meta["tags"])}
 
@@ -587,6 +617,7 @@ async def delete_tag(uid: str, _=Depends(require_admin)):
     if not tag:
         raise HTTPException(status_code=404, detail="Hittades inte")
     store.data["tags"].remove(tag)
+    store.data["stats"].pop(tag["uid"], None)
     store.save()
     return {"ok": True}
 
@@ -611,7 +642,8 @@ async def set_idle(body: IdleIn, _=Depends(require_admin)):
 async def get_settings(_=Depends(require_admin)):
     disk = shutil.disk_usage(DATA_DIR)
     return {"wifi_ssid": settings["wifi_ssid"], "wifi_password": settings["wifi_password"], "on_pi": ON_PI,
-            "idle_media_id": settings.get("idle_media_id"), "disk_free": disk.free, "disk_total": disk.total}
+            "idle_media_id": settings.get("idle_media_id"), "disk_free": disk.free, "disk_total": disk.total,
+            "schedule": settings["schedule"], "pi_time": datetime.now().astimezone().isoformat()}
 
 
 class WifiIn(BaseModel):
@@ -645,6 +677,109 @@ async def system_action(action: Literal["reboot", "restart-player"], _=Depends(r
     cmd = ("sudo", "reboot") if action == "reboot" else ("sudo", "systemctl", "restart", "mediaspelare-kiosk")
     asyncio.create_task(run_later(*cmd, delay=1.0))
     return {"ok": True}
+
+
+# ---------- statistics ----------
+@api.get("/admin/stats")
+async def get_stats(_=Depends(require_admin)):
+    today = datetime.now().astimezone().date()
+    days = [(today - timedelta(days=i)).isoformat() for i in range(13, -1, -1)]
+    out = {}
+    for uid, st in store.data["stats"].items():
+        out[uid] = {"total": st["total"], "today": st["days"].get(days[-1], 0),
+                    "days": [{"date": d, "count": st["days"].get(d, 0)} for d in days]}
+    return out
+
+
+@api.delete("/admin/stats")
+async def reset_stats(_=Depends(require_admin)):
+    store.data["stats"] = {}
+    store.save()
+    return {"ok": True}
+
+
+# ---------- opening hours / screen schedule ----------
+HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
+class ScheduleIn(BaseModel):
+    enabled: bool = False
+    days: List[int] = Field(default_factory=lambda: [0, 1, 2, 3, 4, 5, 6])
+    on: str = Field(default="09:00", pattern=HHMM)
+    off: str = Field(default="17:00", pattern=HHMM)
+
+
+def is_closed(now: Optional[datetime] = None) -> bool:
+    sch = settings["schedule"]
+    if not sch.get("enabled"):
+        return False
+    now = now or datetime.now().astimezone()
+    t = now.strftime("%H:%M")
+    on, off = sch["on"], sch["off"]
+    if on == off:
+        return False
+    if on < off:
+        open_now = now.weekday() in sch["days"] and on <= t < off
+    else:
+        yesterday = (now.weekday() - 1) % 7
+        open_now = (t >= on and now.weekday() in sch["days"]) or (t < off and yesterday in sch["days"])
+    return not open_now
+
+
+def set_backlight(on: bool):
+    for d in Path("/sys/class/backlight").glob("*"):
+        try:
+            (d / "bl_power").write_text("0" if on else "4")
+        except OSError as e:
+            logger.warning("Kunde inte styra bakgrundsbelysning %s: %s", d, e)
+
+
+screen = {"closed": None}
+
+
+def apply_schedule():
+    closed = is_closed()
+    if closed == screen["closed"]:
+        return
+    screen["closed"] = closed
+    if closed and state["status"] == "playing":
+        stop_playback()
+    set_backlight(not closed)
+
+
+@app.on_event("startup")
+async def schedule_loop():
+    async def loop():
+        while True:
+            apply_schedule()
+            await asyncio.sleep(15)
+    asyncio.create_task(loop())
+
+
+@api.put("/admin/schedule")
+async def set_schedule(body: ScheduleIn, _=Depends(require_admin)):
+    doc = body.model_dump()
+    doc["days"] = sorted({d for d in doc["days"] if 0 <= d <= 6})
+    settings["schedule"] = doc
+    store.save()
+    apply_schedule()
+    return {"schedule": doc, "screen_off": is_closed()}
+
+
+class TimeIn(BaseModel):
+    epoch_ms: int
+
+
+@api.post("/admin/time")
+async def sync_time(body: TimeIn, _=Depends(require_admin)):
+    diff = body.epoch_ms / 1000 - time.time()
+    synced = False
+    if ON_PI and abs(diff) > 60:
+        proc = await asyncio.create_subprocess_exec("sudo", "date", "-s", f"@{body.epoch_ms // 1000}")
+        await proc.wait()
+        synced = proc.returncode == 0
+        apply_schedule()
+    return {"synced": synced, "diff_seconds": round(diff), "pi_time": datetime.now().astimezone().isoformat()}
 
 
 app.include_router(api)

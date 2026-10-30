@@ -90,7 +90,7 @@ export default function Player() {
 
   return (
     <div className="player-root fixed inset-0 overflow-hidden" data-testid="player-root">
-      <IdleView idle={snap?.idle} />
+      {!snap?.screen_off && <IdleView idle={snap?.idle} />}
       {shown && (
         <div key={shown.session} className="absolute inset-0 bg-black" data-testid="player-playback" data-fading={fading ? "true" : "false"}
           style={{ opacity: fading ? 0 : 1, transition: `opacity ${FADE_MS}ms ease-in-out` }}>
@@ -101,6 +101,7 @@ export default function Player() {
           )}
         </div>
       )}
+      {snap?.screen_off && <div className="absolute inset-0 z-40 bg-black" data-testid="player-screen-off" />}
       {blocked && (
         <button data-testid="player-unlock-audio-button" style={{ cursor: "pointer" }}
           className="absolute bottom-6 right-6 z-50 rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-white"
