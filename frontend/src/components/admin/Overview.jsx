@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Play, Square, ScanLine, ExternalLink, Image as ImageIcon, Film } from "lucide-react";
+import { Play, Square, ScanLine, ExternalLink, Image as ImageIcon, Film, Volume2, VolumeX } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
+import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 const SCAN_MSG = {
@@ -66,6 +67,25 @@ function Simulator({ tags, onScan, lastScan }) {
   );
 }
 
+function VolumeCard({ status, reloadStatus }) {
+  const [vol, setVol] = useState(null);
+  const value = vol ?? status?.volume ?? 80;
+  const save = async (v) => {
+    try { await api.put("/admin/volume", { volume: v }); reloadStatus(); } catch (e) { toast.error(errMsg(e)); }
+    setVol(null);
+  };
+  const Icon = value === 0 ? VolumeX : Volume2;
+  return (
+    <section className="rise rounded-lg border border-[#2A364F] bg-[#151D2A] p-6" style={{ animationDelay: "40ms" }} data-testid="volume-card">
+      <div className="mb-5 flex items-center gap-2 text-slate-100">
+        <Icon className="h-4 w-4 text-orange-400" /><h3 className="font-semibold">Volym</h3>
+        <span className="ml-auto font-mono text-sm text-orange-400" data-testid="volume-value">{value}%</span>
+      </div>
+      <Slider value={[value]} min={0} max={100} step={5} onValueChange={([v]) => setVol(v)} onValueCommit={([v]) => save(v)} data-testid="volume-slider" />
+    </section>
+  );
+}
+
 export default function Overview({ status, playlists, tags, reloadStatus }) {
   const act = async (fn, msg) => {
     try { const r = await fn(); toast.success(msg || SCAN_MSG[r.data.action] || "Klart"); reloadStatus(); }
@@ -96,7 +116,10 @@ export default function Overview({ status, playlists, tags, reloadStatus }) {
           </div>
         </section>
       </div>
-      <Simulator tags={tags} lastScan={status?.last_scan} onScan={(uid) => act(() => api.post("/admin/rfid/simulate", { uid }))} />
+      <div className="space-y-6">
+        <VolumeCard status={status} reloadStatus={reloadStatus} />
+        <Simulator tags={tags} lastScan={status?.last_scan} onScan={(uid) => act(() => api.post("/admin/rfid/simulate", { uid }))} />
+      </div>
     </div>
   );
 }

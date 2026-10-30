@@ -3,6 +3,7 @@ import { Wifi, KeyRound, Power, RotateCcw, HardDrive } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, formatSize } from "@/lib/api";
 import Confirm from "@/components/admin/Confirm";
+import BackupCard from "@/components/admin/BackupCard";
 
 const field = "h-11 w-full rounded-md border border-[#2A364F] bg-[#0B0F17] px-3 text-sm text-slate-100 outline-none transition-colors focus:border-orange-500";
 const primary = "h-11 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-600 disabled:opacity-40";
@@ -73,7 +74,7 @@ function SystemCard({ s }) {
   );
 }
 
-export default function Settings() {
+export default function Settings({ reload, reloadStatus }) {
   const [s, setS] = useState(null);
   useEffect(() => { api.get("/admin/settings").then((r) => setS(r.data)).catch(() => {}); }, []);
   return (
@@ -84,6 +85,7 @@ export default function Settings() {
           <WifiCard s={s} />
           <PasswordCard />
           <SystemCard s={s} />
+          <BackupCard onRestored={() => { reload(); reloadStatus(); }} />
         </div>
       )}
     </div>

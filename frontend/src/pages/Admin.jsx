@@ -78,7 +78,7 @@ function Shell({ onLogout }) {
         <TabsContent value="media"><MediaLibrary {...data} /></TabsContent>
         <TabsContent value="rfid"><Tags {...data} /></TabsContent>
         <TabsContent value="idle"><IdleSettings {...data} /></TabsContent>
-        <TabsContent value="settings"><Settings /></TabsContent>
+        <TabsContent value="settings"><Settings {...data} /></TabsContent>
       </Tabs>
     </div>
   );

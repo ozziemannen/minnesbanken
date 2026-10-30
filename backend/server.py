@@ -19,7 +19,7 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 
-from localdisk import write_stream
+from localdisk import extract_media, read_backup, write_stream, zip_backup
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
@@ -80,6 +80,7 @@ if "password_hash" not in settings:
 settings.setdefault("wifi_ssid", os.environ.get("WIFI_SSID", "Mediaspelare"))
 settings.setdefault("wifi_password", os.environ.get("WIFI_PASSWORD", "mediaspelare"))
 settings.setdefault("idle_media_id", None)
+settings.setdefault("volume", 80)
 store.save()
 
 # ---------- runtime state ----------
@@ -399,7 +400,7 @@ def idle_info() -> Optional[dict]:
 @api.get("/player/state")
 async def player_state():
     return {"status": state["status"], "session": state["session"], "playlist": resolved_playlist(state["playlist_id"]),
-            "idle": idle_info()}
+            "idle": idle_info(), "volume": settings["volume"]}
 
 
 class EndedIn(BaseModel):
@@ -419,7 +420,61 @@ async def admin_status(_=Depends(require_admin)):
     tag = store.find("tags", "uid", state["tag_uid"]) if state["tag_uid"] else None
     return {**state, "playlist_name": p["name"] if p else None, "tag_name": tag["name"] if tag else None,
             "rfid_online": time.time() - rfid["last_heartbeat"] < 15, "last_scan": rfid["last_scan"],
-            "learning": learn["active"] and learn["expires"] > time.time(), "idle": idle_info()}
+            "learning": learn["active"] and learn["expires"] > time.time(), "idle": idle_info(), "volume": settings["volume"]}
+
+
+class VolumeIn(BaseModel):
+    volume: int = Field(ge=0, le=100)
+
+
+@api.put("/admin/volume")
+async def set_volume(body: VolumeIn, _=Depends(require_admin)):
+    settings["volume"] = body.volume
+    store.save()
+    return {"volume": body.volume}
+
+
+# ---------- backup / restore ----------
+@api.post("/admin/backup/token")
+async def backup_token(_=Depends(require_admin)):
+    exp = datetime.now(timezone.utc) + timedelta(minutes=2)
+    return {"token": jwt.encode({"sub": "backup", "exp": exp}, JWT_SECRET, algorithm="HS256")}
+
+
+@api.get("/admin/backup")
+async def backup_download(t: str):
+    try:
+        if jwt.decode(t, JWT_SECRET, algorithms=["HS256"]).get("sub") != "backup":
+            raise jwt.PyJWTError()
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Länken har gått ut")
+    meta = {"version": 1, "created_at": now_iso(), "media": store.data["media"], "playlists": store.data["playlists"],
+            "tags": store.data["tags"], "settings": {"idle_media_id": settings.get("idle_media_id"), "volume": settings["volume"]}}
+    name = f"mediaspelare-backup-{datetime.now().strftime('%Y%m%d-%H%M')}.zip"
+    return StreamingResponse(zip_backup(json.loads(json.dumps(meta)), MEDIA_DIR), media_type="application/zip",
+                             headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
+@api.post("/admin/restore")
+async def restore(file: UploadFile = File(...), _=Depends(require_admin)):
+    tmp = DATA_DIR / "restore.tmp.zip"
+    try:
+        await run_in_threadpool(write_stream, file.file, tmp)
+        try:
+            meta = await run_in_threadpool(read_backup, tmp)
+        except Exception:
+            raise HTTPException(status_code=400, detail="Filen är ingen giltig säkerhetskopia")
+        await run_in_threadpool(extract_media, tmp, MEDIA_DIR, {m["filename"] for m in meta["media"]})
+    finally:
+        tmp.unlink(missing_ok=True)
+    stop_playback()
+    store.data.update(media=meta["media"], playlists=meta["playlists"], tags=meta["tags"])
+    ids = {m["id"] for m in meta["media"]}
+    restored = meta.get("settings") or {}
+    settings["idle_media_id"] = restored.get("idle_media_id") if restored.get("idle_media_id") in ids else None
+    settings["volume"] = int(restored.get("volume", settings["volume"]))
+    store.save()
+    return {"media": len(meta["media"]), "playlists": len(meta["playlists"]), "tags": len(meta["tags"])}
 
 
 # ---------- tags ----------

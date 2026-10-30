@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, mediaSrc } from "@/lib/api";
 import Slideshow from "@/components/player/Slideshow";
+import useVolume, { FADE_MS } from "@/components/player/useVolume";
 
 function IdleView({ idle }) {
   if (!idle) return <div className="absolute inset-0 bg-black" data-testid="player-idle-empty" />;
@@ -13,8 +14,9 @@ function IdleView({ idle }) {
   return <img data-testid="player-idle-image" alt="" className="absolute inset-0 w-full h-full object-cover" src={src} />;
 }
 
-function VideoView({ url, onEnded, onBlocked }) {
+function VideoView({ url, onEnded, onBlocked, volume, fading }) {
   const ref = useRef(null);
+  useVolume(ref, volume, fading);
   useEffect(() => {
     ref.current?.play().catch(() => onBlocked(() => ref.current?.play()));
   }, [url, onBlocked]);
@@ -24,11 +26,13 @@ function VideoView({ url, onEnded, onBlocked }) {
   );
 }
 
-export default function Player() {
-  const [snap, setSnap] = useState(null);
-  const [blocked, setBlocked] = useState(null);
-  const endedRef = useRef(-1);
+function EndNow({ onEnded }) {
+  useEffect(() => { onEnded(); }, [onEnded]);
+  return null;
+}
 
+function usePlayerState() {
+  const [snap, setSnap] = useState(null);
   useEffect(() => {
     let alive = true;
     const tick = async () => {
@@ -41,29 +45,59 @@ export default function Player() {
     const t = setInterval(tick, 600);
     return () => { alive = false; clearInterval(t); };
   }, []);
+  return [snap, setSnap];
+}
+
+export default function Player() {
+  const [snap, setSnap] = usePlayerState();
+  const [blocked, setBlocked] = useState(null);
+  const [shown, setShown] = useState(null);
+  const [fading, setFading] = useState(false);
+  const endedRef = useRef(-1);
+  const timer = useRef(null);
 
   const session = snap?.session;
+  const active = snap?.status === "playing" && snap.playlist && endedRef.current !== session;
+
+  useEffect(() => {
+    if (active) {
+      if (shown?.session !== session) {
+        clearTimeout(timer.current);
+        setFading(false);
+        setShown({ session, playlist: snap.playlist });
+      }
+      return;
+    }
+    if (shown && !fading) {
+      setFading(true);
+      timer.current = setTimeout(() => { setShown(null); setFading(false); }, FADE_MS);
+    }
+  }, [active, session, snap, shown, fading]);
+
+  useEffect(() => () => clearTimeout(timer.current), []);
+
+  const shownSession = shown?.session;
   const onEnded = useCallback(() => {
-    if (session == null || endedRef.current === session) return;
-    endedRef.current = session;
-    setSnap((s) => (s ? { ...s, status: "idle" } : s));
-    api.post("/player/ended", { session }).catch(() => {});
-  }, [session]);
+    if (shownSession == null || endedRef.current === shownSession) return;
+    endedRef.current = shownSession;
+    setSnap((s) => (s && s.session === shownSession ? { ...s, status: "idle" } : s));
+    api.post("/player/ended", { session: shownSession }).catch(() => {});
+  }, [shownSession, setSnap]);
 
   const onBlocked = useCallback((retry) => setBlocked(() => retry), []);
-
-  const playing = snap?.status === "playing" && snap.playlist && endedRef.current !== session;
-  const pl = snap?.playlist;
+  const pl = shown?.playlist;
+  const volume = snap?.volume;
 
   return (
     <div className="player-root fixed inset-0 overflow-hidden" data-testid="player-root">
       <IdleView idle={snap?.idle} />
-      {playing && (
-        <div key={session} className="absolute inset-0 bg-black" data-testid="player-playback">
+      {shown && (
+        <div key={shown.session} className="absolute inset-0 bg-black" data-testid="player-playback" data-fading={fading ? "true" : "false"}
+          style={{ opacity: fading ? 0 : 1, transition: `opacity ${FADE_MS}ms ease-in-out` }}>
           {pl.kind === "video" ? (
-            pl.video_url ? <VideoView url={pl.video_url} onEnded={onEnded} onBlocked={onBlocked} /> : <EndNow onEnded={onEnded} />
+            pl.video_url ? <VideoView url={pl.video_url} onEnded={onEnded} onBlocked={onBlocked} volume={volume} fading={fading} /> : <EndNow onEnded={onEnded} />
           ) : (
-            <Slideshow playlist={pl} onEnded={onEnded} onBlocked={onBlocked} />
+            <Slideshow playlist={pl} onEnded={onEnded} onBlocked={onBlocked} volume={volume} fading={fading} />
           )}
         </div>
       )}
@@ -76,9 +110,4 @@ export default function Player() {
       )}
     </div>
   );
-}
-
-function EndNow({ onEnded }) {
-  useEffect(() => { onEnded(); }, [onEnded]);
-  return null;
 }

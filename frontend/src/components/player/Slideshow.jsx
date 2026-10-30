@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { mediaSrc } from "@/lib/api";
+import useVolume from "@/components/player/useVolume";
 
 const MOVES = ["zoom_in", "zoom_out", "pan_left", "pan_right", "pan_up", "pan_down", "drift"];
 
-export default function Slideshow({ playlist, onEnded, onBlocked }) {
+export default function Slideshow({ playlist, onEnded, onBlocked, volume, fading }) {
   const slides = playlist.slides;
   const n = slides.length;
   const audioUrl = playlist.audio_url;
@@ -11,6 +12,7 @@ export default function Slideshow({ playlist, onEnded, onBlocked }) {
   const fade = playlist.transition_ms ?? 1200;
   const [step, setStep] = useState(0);
   const audioRef = useRef(null);
+  useVolume(audioRef, volume, fading);
 
   const effects = useMemo(
     () => Array.from({ length: 4096 }, (_, i) => {
@@ -32,11 +34,12 @@ export default function Slideshow({ playlist, onEnded, onBlocked }) {
     }
     const slide = slides[step % n];
     const t = setTimeout(() => {
+      if (fading) return;
       if (mode === "images" && step + 1 >= n) onEnded();
       else setStep(step + 1);
     }, slide.duration * 1000);
     return () => clearTimeout(t);
-  }, [step, n, slides, mode, onEnded]);
+  }, [step, n, slides, mode, onEnded, fading]);
 
   const layers = step > 0 ? [step - 1, step] : [step];
 
