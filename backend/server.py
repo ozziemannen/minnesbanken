@@ -388,6 +388,8 @@ async def rfid_simulate(body: ScanIn, _=Depends(require_admin)):
 async def play_now(pid: str, _=Depends(require_admin)):
     if not store.find("playlists", "id", pid):
         raise HTTPException(status_code=404, detail="Hittades inte")
+    if is_closed():
+        raise HTTPException(status_code=409, detail="Skärmen är släckt – utanför öppettiderna")
     start_playback(pid, None)
     return state
 

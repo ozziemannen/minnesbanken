@@ -10,6 +10,7 @@ FastAPI (backend/server.py) with JSON-file store + local media dir (offline, no 
 - Player: crossfade + Ken Burns effects, audio/images length modes, video
 - Recolour to #C94A18, logo on login
 - Fade-out (1.2s, picture + audio) to idle; volume slider (Overview); backup download (streamed zip) + validated atomic restore (Settings)
+- Tag statistics (per day 14d + total, reset), phone preview of playlists/drafts, opening-hours schedule (screen off via backlight + black overlay, tags ignored, play blocked), automatic Pi clock sync from admin phone
 ## Backlog
-- P1: logo on idle screen; schedule
+- P1: logo on idle screen
 - P2: schedule, backup/restore export

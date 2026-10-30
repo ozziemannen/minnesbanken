@@ -19,6 +19,7 @@ export default function PreviewDialog({ playlist, volume, onClose }) {
   const [run, setRun] = useState(0);
   const [ended, setEnded] = useState(false);
   const [blocked, setBlocked] = useState(null);
+  const [failed, setFailed] = useState(false);
   const onEnded = useCallback(() => setEnded(true), []);
   const onBlocked = useCallback((retry) => setBlocked(() => retry), []);
   const restart = () => { setEnded(false); setBlocked(null); setRun((r) => r + 1); };
@@ -27,7 +28,7 @@ export default function PreviewDialog({ playlist, volume, onClose }) {
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-w-4xl border-[#2A364F] bg-[#151D2A] p-4 sm:p-6" data-testid="preview-dialog">
-        <DialogHeader>
+        <DialogHeader className="pr-8">
           <DialogTitle className="text-slate-100">Förhandsvisning · {playlist.name || "Namnlös"}</DialogTitle>
           <DialogDescription>Spelas bara upp här i mobilen – skärmen på Pi:n påverkas inte.</DialogDescription>
         </DialogHeader>
@@ -35,7 +36,8 @@ export default function PreviewDialog({ playlist, volume, onClose }) {
           {empty ? (
             <div className="grid h-full place-items-center text-sm text-slate-500">Inget att visa ännu</div>
           ) : playlist.kind === "video" ? (
-            <video key={run} src={mediaSrc(playlist.video_url)} autoPlay controls playsInline onEnded={onEnded}
+            failed ? <div className="grid h-full place-items-center px-6 text-center text-sm text-red-300" data-testid="preview-video-error">Videon kunde inte spelas upp – prova att konvertera den till H.264 MP4.</div>
+            : <video key={run} src={mediaSrc(playlist.video_url)} autoPlay controls playsInline onEnded={onEnded} onError={() => setFailed(true)}
               className="absolute inset-0 h-full w-full object-contain" data-testid="preview-video" />
           ) : !ended && (
             <Slideshow key={run} playlist={playlist} onEnded={onEnded} onBlocked={onBlocked} volume={volume} fading={false} />

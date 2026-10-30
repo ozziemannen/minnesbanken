@@ -1,0 +1,40 @@
+{
+  "summary": "Iteration 3 tested tag statistics, preview on the phone, scheduled screen off, time sync, backup of stats and schedule, and a regression run. Backend: 47 of 47 pytest tests pass with -n 0. New file tests/test_stats_schedule.py has 18 tests. Stats: response shape, 'started' increments, 'ignored', 'unknown' and 'no_playlist' do not, deleting a tag removes its stats, reset works, 401 without auth. Schedule: 422 for invalid times, days are cleaned up, the closed flow (screen_off true, playback stops, scans and simulate return 'closed', stats unchanged, learning still captures), and reopening. is_closed is unit tested with daytime, overnight, disabled and on==off schedules. /admin/time returns synced=false off-Pi with the correct diff_seconds. Backup contains stats and schedule and the restore roundtrip brings them back. A bad schedule or stats in backup.json falls back safely. The volume=abc restore 500 from iteration 2 is now fixed (test passes). Frontend: Playwright on mobile 390px and desktop. Every tag row shows tag-stats with 14 bars, today and total. They update through the 5s polling, and reset with confirm clears them in the UI and the API. The card preview opens preview-dialog, slide layers and audio play in preview-stage, and /api/player/state stays idle with the session unchanged. An unsaved editor draft (2 images, 1s each, no audio) previews, ends and shows preview-replay-button, and replay restarts it. Escape closes only the preview, the editor stays open, and the draft is not saved. A video playlist shows preview-video with the correct src. Schedule card: switch, days and save show the toast 'Sparat – skärmen är släckt just nu'. /player then shows player-screen-off (playback stopped, idle image hidden), the overview subtitle reads 'Skärmen är släckt – utanför öppettiderna', and turning the schedule back off restores the idle image. Admin load calls POST /admin/time.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/playlists/{pid}/play", "issue": "play_now does not check is_closed(). While the schedule has the screen off, it returns 200 and status becomes 'playing'. Player.jsx still renders the Slideshow and its <audio> under the black player-screen-off overlay, so sound plays with the screen off. apply_schedule only stops playback when closed changes, so the playback is never stopped. Fix: reject with 409 or a Swedish message when closed, or make Player skip rendering playback when screen_off."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PreviewDialog", "issue": "The video preview has no onError handler. A video that cannot be decoded leaves a black stage with no message and no replay.", "selector": "[data-testid='preview-video']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "ScheduleCard", "issues": ["Clearing a time input and saving shows the raw English pydantic regex error in the toast (\"String should match pattern '^([01]\\d|2[0-3]):[0-5]\\d$'\"). Validate on the client or map 422 to Swedish, e.g. 'Ogiltig tid'.", "The native <input type=time> follows the browser locale. On an en-US phone it shows '09:00 AM / 05:00 PM' in a Swedish UI. Consider a 24h select or a lang='sv' attribute."]},
+      {"screen": "PreviewDialog on mobile 390px", "issues": ["A long title ('Förhandsvisning · Skandinavisk sommar') runs under the dialog close X button. Add right padding (pr-8) to the DialogHeader."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_stats_schedule.py", "/app/backend/tests/test_mediaspelare_api.py", "/app/backend/tests/test_backup_volume.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Block or stop playback while the screen is off: make play_now check is_closed(), and/or have Player.jsx not render playback or audio when snap.screen_off.",
+    "Show a Swedish error for an invalid or empty schedule time instead of the raw pydantic message.",
+    "Optional: onError fallback for preview-video, and right padding on the preview title."
+  ],
+  "critical_code_review_comments": [
+    "server.py is 815 lines, over the 700-line limit. Split it into modules, e.g. backup/restore, schedule/stats and media.",
+    "record_start calls store.save() right after handle_scan already saved (last_seen). That is two full JSON writes to the SD card per scan; merge them into one.",
+    "apply_schedule runs every 15s and only acts when 'closed' changes. That is fine, but the startup task uses the deprecated @app.on_event. Consider a lifespan handler.",
+    "The admin load posts /admin/time twice (React StrictMode double effect in dev). Harmless.",
+    "Stats days are pruned to 120 entries per tag, which is fine. Restore validates stats and schedule properly (bad values fall back)."
+  ],
+  "updated_files": ["/app/backend/tests/test_stats_schedule.py"],
+  "success_rate": {"backend": "100% (47/47)", "frontend": "100% of the requested flows (1 minor bug and design notes)"},
+  "test_credentials": "Admin password: mediaspelare (/app/memory/test_credentials.md). The tests read DEVICE_TOKEN from backend/.env via dotenv.",
+  "seed_data_creation": "None persisted. TEST_ tags 7E57AB01/02, a TEST_draft editor draft (never saved), and a TEST_video playlist with a dummy TEST_vid.mp4 were created and removed. The final state was verified: playlist 'Skandinavisk sommar', tags A1B2C3D4 and DB7FE876, stats {A1B2C3D4: total 1}, 4 seed media files, volume 60, status idle, schedule {enabled:false, days 0-6, 09:00-17:00}.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `cd /app/backend && python -m pytest tests/ -n 0`. test_stats_schedule.py takes its own safety backup at module start (/tmp/mediaspelare_safety_backup_it3.zip). At teardown it restores that backup (stats and schedule) and then deletes TEST_ items, because the session fixtures of test_mediaspelare_api.py are still active at that point. Admin tab ids: tab-status, tab-playlists, tab-media, tab-rfid, tab-idle, tab-settings. The JWT is stored in localStorage 'ms_token'. The container clock is at 2026-10-30 (Friday).",
+  "rca of the issue": "Audio while the screen is off: is_closed() is checked only in handle_scan, and apply_schedule stops playback only when the state changes. play_now (server.py:388) has no closed check, so status can become 'playing' while closed. Player.jsx:93-104 renders the playback layer, including <audio>, beneath the screen-off overlay. To reproduce: PUT /admin/schedule {enabled:true, days:[]}, then POST /admin/playlists/{id}/play, and /player/state shows status=playing with screen_off=true."
+}

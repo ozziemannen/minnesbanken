@@ -17,6 +17,8 @@ export default function ScheduleCard({ reloadStatus }) {
   const set = (patch) => setSch((s) => ({ ...s, ...patch }));
   const toggleDay = (i) => set({ days: sch.days.includes(i) ? sch.days.filter((d) => d !== i) : [...sch.days, i].sort() });
   const save = async () => {
+    const ok = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(t || "");
+    if (!ok(sch.on) || !ok(sch.off)) return toast.error("Ogiltig tid – ange tid som HH:MM");
     try {
       const { data } = await api.put("/admin/schedule", sch);
       toast.success(data.screen_off ? "Sparat – skärmen är släckt just nu" : "Öppettiderna sparades");
@@ -41,8 +43,8 @@ export default function ScheduleCard({ reloadStatus }) {
           ))}
         </div>
         <div className="mb-6 grid grid-cols-2 gap-4">
-          <div><label className="label-mono mb-2 block">Tänds</label><input type="time" value={sch.on} onChange={(e) => set({ on: e.target.value })} className={timeField} data-testid="schedule-on-input" /></div>
-          <div><label className="label-mono mb-2 block">Släcks</label><input type="time" value={sch.off} onChange={(e) => set({ off: e.target.value })} className={timeField} data-testid="schedule-off-input" /></div>
+          <div><label className="label-mono mb-2 block">Tänds</label><input type="time" lang="sv-SE" value={sch.on} onChange={(e) => set({ on: e.target.value })} className={timeField} data-testid="schedule-on-input" /></div>
+          <div><label className="label-mono mb-2 block">Släcks</label><input type="time" lang="sv-SE" value={sch.off} onChange={(e) => set({ off: e.target.value })} className={timeField} data-testid="schedule-off-input" /></div>
         </div>
       </div>
       <button onClick={save} data-testid="schedule-save-button"

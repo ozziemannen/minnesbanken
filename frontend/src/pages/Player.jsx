@@ -57,7 +57,7 @@ export default function Player() {
   const timer = useRef(null);
 
   const session = snap?.session;
-  const active = snap?.status === "playing" && snap.playlist && endedRef.current !== session;
+  const active = snap?.status === "playing" && snap.playlist && !snap.screen_off && endedRef.current !== session;
 
   useEffect(() => {
     if (active) {
