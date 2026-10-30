@@ -49,7 +49,7 @@ function Shell({ onLogout }) {
       <header className="sticky top-0 z-30 border-b border-[#1E293D] bg-[#0B0F17]/80 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center gap-3 px-4 py-3 sm:px-8">
           <div className="flex items-center gap-2.5">
-            <div className="grid h-8 w-8 place-items-center rounded-sm bg-orange-500 text-black"><Tv className="h-4 w-4" /></div>
+            <div className="grid h-8 w-8 place-items-center rounded-sm bg-orange-500 text-white"><Tv className="h-4 w-4" /></div>
             <div className="leading-tight">
               <div className="text-sm font-bold tracking-tight text-slate-100" data-testid="app-title">Mediaspelare</div>
               <div className="label-mono !text-[0.58rem]">Admin</div>

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Lock, Tv } from "lucide-react";
+import { Lock } from "lucide-react";
 import { api, errMsg, setToken } from "@/lib/api";
 
 export default function Login({ onDone }) {
@@ -20,7 +20,7 @@ export default function Login({ onDone }) {
   return (
     <div className="grain relative flex min-h-screen items-end px-5 pb-16 sm:items-center sm:px-16">
       <form onSubmit={submit} className="rise relative z-10 w-full max-w-sm" data-testid="login-form">
-        <div className="mb-10 grid h-12 w-12 place-items-center rounded-sm bg-orange-500 text-black"><Tv className="h-6 w-6" /></div>
+        <img src="/logo.png" alt="Logotyp" data-testid="login-logo" className="mb-10 block h-auto w-full" />
         <div className="label-mono mb-3">Mediaspelare · Admin</div>
         <h1 className="mb-3 text-3xl font-bold tracking-tight text-slate-100">Logga in</h1>
         <p className="mb-10 text-sm leading-relaxed text-slate-400">Ange admin-lösenordet för att hantera uppspelningar, media och RFID-taggar.</p>
@@ -32,7 +32,7 @@ export default function Login({ onDone }) {
         </div>
         {err && <div className="mb-4 text-sm text-red-400" data-testid="login-error">{err}</div>}
         <button type="submit" disabled={busy || !pw} data-testid="login-submit-button"
-          className="h-12 w-full rounded-full bg-orange-500 font-semibold text-black transition-colors hover:bg-orange-600 disabled:opacity-50">
+          className="h-12 w-full rounded-full bg-orange-500 font-semibold text-white transition-colors hover:bg-orange-600 disabled:opacity-50">
           {busy ? "Loggar in…" : "Logga in"}
         </button>
       </form>

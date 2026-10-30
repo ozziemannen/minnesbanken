@@ -15,7 +15,7 @@ function Segmented({ value, onChange, options, testid }) {
     <div className="inline-flex rounded-full border border-[#2A364F] p-1" data-testid={testid}>
       {options.map((o) => (
         <button type="button" key={o.value} onClick={() => !o.disabled && onChange(o.value)} disabled={o.disabled} data-testid={`${testid}-${o.value}`}
-          className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-40 ${value === o.value ? "bg-orange-500 text-black" : "text-slate-400 hover:text-slate-200"}`}>
+          className={`flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition-colors disabled:opacity-40 ${value === o.value ? "bg-orange-500 text-white" : "text-slate-400 hover:text-slate-200"}`}>
           {o.icon}{o.label}
         </button>
       ))}
@@ -30,7 +30,8 @@ function SlideRow({ slide, index, total, media, onChange, onMove, onRemove }) {
       <img src={mediaSrc(media?.url)} alt="" className="h-12 w-20 rounded-sm bg-black object-cover" />
       <div className="flex items-center gap-1.5">
         <input type="number" min="0.5" step="0.5" value={slide.duration} data-testid={`slide-duration-${index}`}
-          onChange={(e) => onChange({ duration: Math.max(0.5, Number(e.target.value) || 0.5) })}
+          onChange={(e) => onChange({ duration: e.target.value })}
+          onBlur={() => onChange({ duration: Math.max(0.5, Number(slide.duration) || 0.5) })}
           className="h-10 w-20 rounded-md border border-[#2A364F] bg-[#151D2A] px-2 text-sm text-slate-100 outline-none focus:border-orange-500" />
         <span className="text-xs text-slate-500">sek</span>
       </div>
@@ -92,14 +93,14 @@ function SlideshowFields({ d, set, media, byId }) {
           {d.slides.length > 1 && (
             <div className="flex items-center gap-1.5 text-xs text-slate-400">
               Alla:
-              <input type="number" min="0.5" step="0.5" value={bulkDur} onChange={(e) => setBulkDur(Number(e.target.value))} data-testid="bulk-duration-input"
+              <input type="number" min="0.5" step="0.5" value={bulkDur} onChange={(e) => setBulkDur(e.target.value)} data-testid="bulk-duration-input"
                 className="h-9 w-16 rounded-md border border-[#2A364F] bg-[#0B0F17] px-2 text-slate-100 outline-none focus:border-orange-500" />
-              <button type="button" data-testid="bulk-duration-apply" onClick={() => set({ slides: d.slides.map((s) => ({ ...s, duration: Math.max(0.5, bulkDur || 0.5) })) })}
+              <button type="button" data-testid="bulk-duration-apply" onClick={() => set({ slides: d.slides.map((s) => ({ ...s, duration: Math.max(0.5, Number(bulkDur) || 0.5) })) })}
                 className="h-9 rounded-full border border-[#2A364F] px-3 transition-colors hover:border-orange-500 hover:text-orange-400">sek</button>
             </div>
           )}
           <button type="button" onClick={() => setPicking(true)} data-testid="add-slides-button"
-            className="flex h-9 items-center gap-1.5 rounded-full border border-orange-500/60 px-4 text-xs font-semibold text-orange-400 transition-colors hover:bg-orange-500 hover:text-black">
+            className="flex h-9 items-center gap-1.5 rounded-full border border-orange-500/60 px-4 text-xs font-semibold text-orange-400 transition-colors hover:bg-orange-500 hover:text-white">
             <Plus className="h-3.5 w-3.5" /> Lägg till bilder
           </button>
         </div>
@@ -126,9 +127,11 @@ export default function PlaylistEditor({ initial, media, onClose, onSaved }) {
 
   const save = async () => {
     if (!d.name.trim()) return toast.error("Ge uppspelningen ett namn");
+    if (d.kind === "video" && !d.video_id) return toast.error("Välj en videofil");
     setBusy(true);
+    const slides = d.slides.map((s) => ({ ...s, duration: Math.max(0.5, Number(s.duration) || 0.5) }));
     const body = { name: d.name.trim(), kind: d.kind, audio_id: d.audio_id, video_id: d.video_id,
-      length_mode: d.audio_id ? d.length_mode : "images", transition_ms: d.transition_ms, slides: d.slides };
+      length_mode: d.audio_id ? d.length_mode : "images", transition_ms: d.transition_ms, slides };
     try {
       if (initial.id) await api.put(`/admin/playlists/${initial.id}`, body);
       else await api.post("/admin/playlists", body);
@@ -161,7 +164,7 @@ export default function PlaylistEditor({ initial, media, onClose, onSaved }) {
           <div className="flex justify-end gap-2 border-t border-[#1E293D] pt-5">
             <button onClick={onClose} data-testid="playlist-cancel-button" className="h-11 rounded-full px-5 text-sm text-slate-400 transition-colors hover:text-slate-100">Avbryt</button>
             <button onClick={save} disabled={busy} data-testid="playlist-save-button"
-              className="h-11 rounded-full bg-orange-500 px-6 text-sm font-semibold text-black transition-colors hover:bg-orange-600 disabled:opacity-50">
+              className="h-11 rounded-full bg-orange-500 px-6 text-sm font-semibold text-white transition-colors hover:bg-orange-600 disabled:opacity-50">
               {busy ? "Sparar…" : "Spara"}
             </button>
           </div>

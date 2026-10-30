@@ -39,7 +39,7 @@ export default function Tags({ tags, playlists, reload }) {
           <p className="mt-2 text-sm text-slate-400">Varje tagg startar en uppspelning. Samma tagg igen under uppspelning gör ingenting.</p>
         </div>
         <button onClick={() => setLearning(true)} data-testid="learn-tag-button"
-          className="flex h-11 items-center gap-2 rounded-full bg-orange-500 px-5 text-sm font-semibold text-black transition-colors hover:bg-orange-600">
+          className="flex h-11 items-center gap-2 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-600">
           <Plus className="h-4 w-4" /> Läs in ny tagg
         </button>
       </div>

@@ -1,0 +1,14 @@
+# Mediaspelare (Raspberry Pi 3) – PRD
+## Problem statement
+RPi 3 app: local wifi AP + captive portal to admin page; play audio+still images (Ken Burns, per-image duration) or video on 7" Touch Display (1280x720); upload images/audio/video via admin; RFID (RC522/SPI) triggers playback (same tag while playing = nothing, other tag = switch); learn/link/delete tags in admin; idle image/video loop configurable.
+## Choices
+Wifi password + admin password; per-playlist "audio or images decide length"; Bookworm Lite; same tag after finished restarts. Brand colour #C94A18, logo on login.
+## Architecture
+FastAPI (backend/server.py) with JSON-file store + local media dir (offline, no MongoDB on Pi 3). React admin (/admin) + kiosk player (/player, polls /api/player/state). Pi: pi/install.sh (NetworkManager hotspot, dnsmasq captive DNS, systemd: backend port 80, rfid_reader.py, cage+Chromium kiosk), pi/www = prebuilt frontend.
+## Implemented (2026-06)
+- Auth (bcrypt+JWT, global lockout), media upload (auto downscale), playlists editor, tags learn/link/delete, simulator, idle, wifi/password settings, system actions on Pi
+- Player: crossfade + Ken Burns effects, audio/images length modes, video
+- Recolour to #C94A18, logo on login
+## Backlog
+- P1: fade-out at end of playback; volume control in admin
+- P2: schedule, backup/restore export

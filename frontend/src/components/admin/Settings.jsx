@@ -5,7 +5,7 @@ import { api, errMsg, formatSize } from "@/lib/api";
 import Confirm from "@/components/admin/Confirm";
 
 const field = "h-11 w-full rounded-md border border-[#2A364F] bg-[#0B0F17] px-3 text-sm text-slate-100 outline-none transition-colors focus:border-orange-500";
-const primary = "h-11 rounded-full bg-orange-500 px-5 text-sm font-semibold text-black transition-colors hover:bg-orange-600 disabled:opacity-40";
+const primary = "h-11 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-600 disabled:opacity-40";
 
 function Card({ icon: Icon, title, children, delay = 0 }) {
   return (

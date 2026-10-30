@@ -19,6 +19,8 @@ from pydantic import BaseModel, Field
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 
+from localdisk import write_stream
+
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
 
@@ -116,7 +118,7 @@ class PasswordIn(BaseModel):
 
 @api.post("/auth/login")
 async def login(body: LoginIn, request: Request):
-    ip = request.headers.get("x-forwarded-for", request.client.host if request.client else "?").split(",")[0]
+    ip = "admin"  # single admin account: lock globally so spoofed headers can't bypass it
     fails, until = login_fails.get(ip, (0, 0.0))
     if until > time.time():
         raise HTTPException(status_code=429, detail="För många försök, vänta en minut")
@@ -177,9 +179,7 @@ async def upload_media(file: UploadFile = File(...), _=Depends(require_admin)):
         raise HTTPException(status_code=400, detail=f"Filtypen {ext or '?'} stöds inte")
     mid = uuid.uuid4().hex
     dest = MEDIA_DIR / f"{mid}{ext}"
-    with open(dest, "wb") as f:
-        while chunk := await file.read(1024 * 1024):
-            f.write(chunk)
+    await run_in_threadpool(write_stream, file.file, dest)
     width = height = None
     if kind == "image":
         try:
@@ -267,6 +267,12 @@ class PlaylistIn(BaseModel):
 
 def validate_playlist(body: PlaylistIn) -> dict:
     doc = body.model_dump()
+    kinds = {m["id"]: m["kind"] for m in store.data["media"]}
+    if doc["kind"] == "video" and kinds.get(doc["video_id"]) != "video":
+        raise HTTPException(status_code=400, detail="Välj en videofil")
+    if doc["audio_id"] and kinds.get(doc["audio_id"]) != "audio":
+        doc["audio_id"] = None
+    doc["slides"] = [s for s in doc["slides"] if kinds.get(s["media_id"]) == "image"]
     for s in doc["slides"]:
         if s["effect"] not in EFFECTS:
             s["effect"] = "random"
@@ -436,6 +442,8 @@ async def list_tags(_=Depends(require_admin)):
 @api.post("/admin/tags")
 async def save_tag(body: TagIn, _=Depends(require_admin)):
     uid = body.uid.strip().upper()
+    if not re.fullmatch(r"[0-9A-F:]{2,40}", uid):
+        raise HTTPException(status_code=400, detail="Ogiltigt tagg-ID")
     tag = store.find("tags", "uid", uid)
     if tag:
         tag.update(name=body.name, playlist_id=body.playlist_id)

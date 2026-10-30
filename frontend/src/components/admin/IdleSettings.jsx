@@ -42,4 +42,4 @@ export default function IdleSettings({ media, reloadStatus }) {
   );
 }
 
-const Badge = () => <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-orange-500 text-black"><Check className="h-4 w-4" /></span>;
+const Badge = () => <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-orange-500 text-white"><Check className="h-4 w-4" /></span>;

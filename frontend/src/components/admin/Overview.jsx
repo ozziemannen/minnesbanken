@@ -88,7 +88,7 @@ export default function Overview({ status, playlists, tags, reloadStatus }) {
                 {p.kind === "video" ? <Film className="h-4 w-4 text-sky-400" /> : <ImageIcon className="h-4 w-4 text-orange-400" />}
                 <div className="min-w-0 flex-1 truncate text-sm text-slate-200">{p.name}</div>
                 <button onClick={() => act(() => api.post(`/admin/playlists/${p.id}/play`), `Spelar "${p.name}"`)} data-testid={`quick-play-${p.id}`}
-                  className="grid h-10 w-10 place-items-center rounded-full bg-orange-500/10 text-orange-400 transition-colors hover:bg-orange-500 hover:text-black">
+                  className="grid h-10 w-10 place-items-center rounded-full bg-orange-500/10 text-orange-400 transition-colors hover:bg-orange-500 hover:text-white">
                   <Play className="h-4 w-4" />
                 </button>
               </div>

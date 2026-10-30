@@ -32,7 +32,7 @@ usermod -aG spi,gpio,video,audio,render,input "$APP_USER"
 
 echo "==> Filer"
 mkdir -p "$DEST/backend" "$DEST/data/media"
-cp "$SRC/backend/server.py" "$DEST/backend/server.py"
+cp "$SRC/backend/server.py" "$SRC/backend/localdisk.py" "$DEST/backend/"
 cp "$SRC/pi/rfid_reader.py" "$SRC/pi/kiosk.sh" "$DEST/"
 chmod +x "$DEST/kiosk.sh"
 rm -rf "$DEST/www" && cp -r "$SRC/pi/www" "$DEST/www"

@@ -15,6 +15,7 @@ module.exports = {
         sm: 'calc(var(--radius) - 4px)'
       },
       colors: {
+        orange: { 300: '#E9875F', 400: '#E06A3B', 500: '#C94A18', 600: '#A93C12', 700: '#8A3010' },
         background: 'hsl(var(--background))',
         foreground: 'hsl(var(--foreground))',
         card: {

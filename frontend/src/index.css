@@ -20,8 +20,8 @@ code, .font-mono {
 }
 
 ::selection {
-    background: #F97316;
-    color: #0B0F17;
+    background: #C94A18;
+    color: #FFFFFF;
 }
 
 @layer base {
@@ -32,8 +32,8 @@ code, .font-mono {
         --card-foreground: 210 40% 96%;
         --popover: 216 33% 12%;
         --popover-foreground: 210 40% 96%;
-        --primary: 25 95% 53%;
-        --primary-foreground: 220 35% 7%;
+        --primary: 16 79% 44%;
+        --primary-foreground: 0 0% 100%;
         --secondary: 217 33% 17%;
         --secondary-foreground: 210 40% 96%;
         --muted: 217 33% 17%;
@@ -44,7 +44,7 @@ code, .font-mono {
         --destructive-foreground: 210 40% 98%;
         --border: 221 31% 24%;
         --input: 221 31% 24%;
-        --ring: 25 95% 53%;
+        --ring: 16 79% 44%;
         --radius: 0.375rem;
     }
 }

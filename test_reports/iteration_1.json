@@ -1,0 +1,40 @@
+{
+  "summary": "Full backend + frontend e2e test of Mediaspelare (RFID media player admin + /player kiosk). Backend: 21/21 pytest pass (auth, media upload/range/delete, playlists CRUD+validation, device-token scan, ignored/switch/restart-after-ended semantics, stale-session ended ignored, learn mode, tags CRUD, idle, wifi applied:false, system 400 off-Pi, password change+restore). Frontend: login (error + success), overview simulator (started / 'ignored' toast / switching tags / stop / quick play), media upload of jpg+png+wav, filters, delete with cancel+confirm, playlist editor (audio select, picker multi-add, per-slide duration/effect, reorder, bulk duration, length mode, crossfade slider, save, edit, remove slide, video playlist, delete), RFID learn dialog with simulate -> name + playlist -> save, inline playlist change and rename, delete; player page idle image, Ken Burns layers (kb-zoom_in), crossfade 2 layers, images-mode ended after ~3.1s (2x1.5s) and returned to idle + backend idle; audio-mode audio element playing; idle tab image/black screen + preview + overview subtitle; settings wifi/password/system disabled; logout; mobile 390px. Login lockout 429 verified last. All test data cleaned, seed data intact, admin password is 'mediaspelare'.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/auth/login", "issue": "Lockout key uses the first X-Forwarded-For value, which the client controls. Rotating the header bypasses the 5-attempt lockout (verified: XFF 10.9.9.9 got 429, XFF 10.9.9.8 got 200 immediately). On the Pi there is no proxy, so any client can brute-force. Only trust XFF behind a known proxy (e.g. use request.client.host when CAPTIVE_HOST/on-Pi)."},
+      {"endpoint": "POST /api/admin/playlists, PUT /api/admin/playlists/{id}", "issue": "audio_id, video_id and slides[].media_id are not checked against existing media or kind. A video playlist with no video can be saved; on play it ends immediately (EndNow)."},
+      {"endpoint": "POST /api/admin/tags", "issue": "uid is not validated with the same hex regex as scan, so an empty or invalid uid can be stored that a scan can never match."},
+      {"endpoint": "POST /api/player/ended", "issue": "Unauthenticated (by design for the kiosk), so anyone on the AP who knows the session number can stop playback. Low risk."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "PlaylistEditor SlideRow duration input", "issue": "onChange clamps immediately with Math.max(0.5, Number(v)||0.5). If the user clears the field and types '4', the value becomes '0.54'. The same pattern applies to the bulk input. Keep the raw string while editing and clamp on blur/save.", "selector": "[data-testid^='slide-duration-']", "priority": "MEDIUM"}
+    ],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Playlist editor", "issues": ["Save is allowed for a video playlist with no video selected; consider disabling Save or showing a warning"]},
+      {"screen": "Player", "issues": ["Images-mode playback cuts hard from the last slide to the idle image with no fade-out (minor polish)"]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_mediaspelare_api.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Fix the slide duration / bulk duration number inputs so clearing and retyping doesn't produce values like 0.54",
+    "Don't key the login lockout on a client-supplied X-Forwarded-For (use request.client.host on the Pi)",
+    "Optional: validate media ids/kinds in PlaylistIn and the uid format in TagIn; block saving a video playlist without a video"
+  ],
+  "critical_code_review_comments": [
+    "server.py is 575 lines, under the limit. Store.save() is sync file IO on the event loop; acceptable for small JSON on a Pi.",
+    "Slideshow effects memo builds a 4096-entry array per playlist; fine, but a per-index random seed would be simpler.",
+    "Player polls /player/state every 600ms and dedupes with JSON.stringify; fine on a Pi 3 at this payload size."
+  ],
+  "updated_files": ["/app/backend/tests/test_mediaspelare_api.py", "/app/memory/test_credentials.md"],
+  "success_rate": {"backend": "100%", "frontend": "97% (1 minor input bug)"},
+  "test_credentials": "Admin password: mediaspelare (recorded in /app/memory/test_credentials.md). Device token read from backend/.env DEVICE_TOKEN in the test file.",
+  "seed_data_creation": "None persisted. TEST_ media/playlists/tags were created and deleted. Seed (s1-s3.jpg, ton.wav, 'Skandinavisk sommar', tag A1B2C3D4) and idle image are intact.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run backend tests with `-n 0`: pytest.ini enables xdist, and the tests share a session fixture with ordered dependencies (`cd /app/backend && python -m pytest tests/test_mediaspelare_api.py -n 0`). RFID UIDs must be hex. Headless Chromium allowed audio autoplay here, so the unlock button did not appear. The lockout test with a spoofed XFF ran last; the real IP was not locked."
+}

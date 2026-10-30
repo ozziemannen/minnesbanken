@@ -69,7 +69,7 @@ export default function Player() {
       )}
       {blocked && (
         <button data-testid="player-unlock-audio-button" style={{ cursor: "pointer" }}
-          className="absolute bottom-6 right-6 z-50 rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-black"
+          className="absolute bottom-6 right-6 z-50 rounded-full bg-orange-500 px-5 py-3 text-sm font-semibold text-white"
           onClick={() => { blocked(); setBlocked(null); }}>
           Klicka för att aktivera ljud
         </button>

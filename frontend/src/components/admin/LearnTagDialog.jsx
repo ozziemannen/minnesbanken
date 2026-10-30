@@ -17,7 +17,7 @@ function Waiting({ expired, onRetry, onSimulate }) {
       {expired ? (
         <>
           <p className="mb-4 text-sm text-slate-300">Ingen tagg lästes in.</p>
-          <button onClick={onRetry} data-testid="learn-retry-button" className="h-11 rounded-full bg-orange-500 px-5 text-sm font-semibold text-black">Försök igen</button>
+          <button onClick={onRetry} data-testid="learn-retry-button" className="h-11 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white">Försök igen</button>
         </>
       ) : (
         <>
@@ -99,7 +99,7 @@ export default function LearnTagDialog({ playlists, onClose, onSaved }) {
             <div className="flex justify-end gap-2 pt-2">
               <button onClick={close} data-testid="learn-cancel-button" className="h-11 rounded-full px-5 text-sm text-slate-400 hover:text-slate-100">Avbryt</button>
               <button onClick={save} disabled={!name.trim()} data-testid="learn-save-button"
-                className="h-11 rounded-full bg-orange-500 px-6 text-sm font-semibold text-black transition-colors hover:bg-orange-600 disabled:opacity-40">Spara tagg</button>
+                className="h-11 rounded-full bg-orange-500 px-6 text-sm font-semibold text-white transition-colors hover:bg-orange-600 disabled:opacity-40">Spara tagg</button>
             </div>
           </div>
         )}

@@ -25,7 +25,7 @@ export default function MediaPicker({ open, onClose, media, kind, multiple, onPi
                 {m.kind === "video" && <video src={mediaSrc(m.url)} preload="metadata" muted className="aspect-video w-full bg-black object-cover" />}
                 {m.kind === "audio" && <div className="grid aspect-video place-items-center bg-[#0B0F17] text-3xl text-slate-600">♪</div>}
                 <div className="truncate px-2 py-1.5 text-xs text-slate-300">{m.name}</div>
-                {on && <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-orange-500 text-black"><Check className="h-4 w-4" /></span>}
+                {on && <span className="absolute right-2 top-2 grid h-6 w-6 place-items-center rounded-full bg-orange-500 text-white"><Check className="h-4 w-4" /></span>}
               </button>
             );
           })}
@@ -33,7 +33,7 @@ export default function MediaPicker({ open, onClose, media, kind, multiple, onPi
         {multiple && (
           <div className="sticky bottom-0 flex justify-end gap-2 bg-[#151D2A] pt-3">
             <button onClick={() => { onPick(sel); setSel([]); onClose(); }} disabled={!sel.length} data-testid="picker-confirm-button"
-              className="h-11 rounded-full bg-orange-500 px-5 text-sm font-semibold text-black transition-colors hover:bg-orange-600 disabled:opacity-40">
+              className="h-11 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-600 disabled:opacity-40">
               Lägg till {sel.length || ""}
             </button>
           </div>

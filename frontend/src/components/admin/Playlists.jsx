@@ -26,7 +26,7 @@ export default function Playlists({ playlists, media, tags, reload, reloadStatus
           <p className="mt-2 text-sm text-slate-400">Bildspel med ljud och Ken Burns-effekter, eller en videofil.</p>
         </div>
         <button onClick={() => setEditing({})} data-testid="new-playlist-button"
-          className="flex h-11 items-center gap-2 rounded-full bg-orange-500 px-5 text-sm font-semibold text-black transition-colors hover:bg-orange-600">
+          className="flex h-11 items-center gap-2 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-600">
           <Plus className="h-4 w-4" /> Ny uppspelning
         </button>
       </div>

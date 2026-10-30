@@ -51,7 +51,7 @@ function Uploader({ onDone }) {
             <div className="mt-1 text-xs text-slate-400">Bilder JPG/PNG/WebP · Ljud MP3/WAV/OGG/M4A · Video MP4/WebM (H.264 rekommenderas för Pi 3)</div>
           </div>
           <button onClick={() => ref.current?.click()} data-testid="upload-select-button"
-            className="h-11 rounded-full bg-orange-500 px-5 text-sm font-semibold text-black transition-colors hover:bg-orange-600">Välj filer</button>
+            className="h-11 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-600">Välj filer</button>
         </div>
       )}
     </div>
