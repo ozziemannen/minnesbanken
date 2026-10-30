@@ -1,0 +1,88 @@
+{
+ "media": [
+  {
+   "id": "4315cc9920b7424e88a8928f825f3339",
+   "filename": "4315cc9920b7424e88a8928f825f3339.jpg",
+   "name": "s1.jpg",
+   "kind": "image",
+   "size": 312701,
+   "width": 1920,
+   "height": 1280,
+   "created_at": "2026-10-30T10:43:40.032321+00:00"
+  },
+  {
+   "id": "fb16f44e89f648cd951566eb7679fe77",
+   "filename": "fb16f44e89f648cd951566eb7679fe77.jpg",
+   "name": "s2.jpg",
+   "kind": "image",
+   "size": 482800,
+   "width": 1920,
+   "height": 1080,
+   "created_at": "2026-10-30T10:43:40.309107+00:00"
+  },
+  {
+   "id": "c69103612ee342a0a2f64e47e405802f",
+   "filename": "c69103612ee342a0a2f64e47e405802f.jpg",
+   "name": "s3.jpg",
+   "kind": "image",
+   "size": 441709,
+   "width": 1920,
+   "height": 1280,
+   "created_at": "2026-10-30T10:43:40.572935+00:00"
+  },
+  {
+   "id": "95d4368955894c999241ffdc1e1d32ba",
+   "filename": "95d4368955894c999241ffdc1e1d32ba.wav",
+   "name": "ton.wav",
+   "kind": "audio",
+   "size": 661544,
+   "width": null,
+   "height": null,
+   "created_at": "2026-10-30T10:43:40.839209+00:00"
+  }
+ ],
+ "playlists": [
+  {
+   "id": "ea4cd291dc4b45439d7a1923143db364",
+   "name": "Skandinavisk sommar",
+   "kind": "slideshow",
+   "audio_id": "95d4368955894c999241ffdc1e1d32ba",
+   "video_id": null,
+   "length_mode": "audio",
+   "transition_ms": 1200,
+   "slides": [
+    {
+     "media_id": "4315cc9920b7424e88a8928f825f3339",
+     "duration": 4.0,
+     "effect": "zoom_in"
+    },
+    {
+     "media_id": "fb16f44e89f648cd951566eb7679fe77",
+     "duration": 4.0,
+     "effect": "pan_left"
+    },
+    {
+     "media_id": "c69103612ee342a0a2f64e47e405802f",
+     "duration": 4.0,
+     "effect": "drift"
+    }
+   ],
+   "created_at": "2026-10-30T10:43:50.470522+00:00"
+  }
+ ],
+ "tags": [
+  {
+   "uid": "A1B2C3D4",
+   "name": "Blå brickan",
+   "playlist_id": "ea4cd291dc4b45439d7a1923143db364",
+   "created_at": "2026-10-30T10:43:50.606340+00:00",
+   "last_seen": "2026-10-30T10:43:51.021376+00:00"
+  }
+ ],
+ "settings": {
+  "password_hash": "$2b$12$Yb45A5AEMKgridJBU.o/QOelijL6n5LEuezsdozTVDQmk048/EiU2",
+  "wifi_ssid": "Mediaspelare",
+  "wifi_password": "mediaspelare",
+  "idle_media_id": "fb16f44e89f648cd951566eb7679fe77"
+ }
+}

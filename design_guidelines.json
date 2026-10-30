@@ -1,0 +1,162 @@
+{
+  "app_name": "PiMedia RFID Player & Admin Portal",
+  "language": "sv-SE",
+  "app_type": "hybrid_fullstack_admin_dashboard",
+  "design_archetype": "The Performance Pro / Tactical Nordic Studio",
+  "offline_mode": {
+    "strict_offline": true,
+    "font_strategy": "System font stack only (NO Google Fonts, NO CDN links, NO external network requests)"
+  },
+  "typography": {
+    "font_family_main": "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif",
+    "font_family_mono": "'SF Mono', Menlo, Monaco, Consolas, 'Liberation Mono', monospace",
+    "headline_styles": {
+      "h1": "text-2xl sm:text-3xl font-bold tracking-tight text-slate-100",
+      "h2": "text-xl sm:text-2xl font-semibold tracking-tight text-slate-200",
+      "h3": "text-lg font-medium text-slate-200",
+      "label": "text-xs uppercase tracking-wider font-mono text-slate-400 font-semibold"
+    },
+    "body_styles": {
+      "default": "text-sm text-slate-300 leading-relaxed",
+      "muted": "text-xs text-slate-400"
+    }
+  },
+  "colors": {
+    "theme": "dark",
+    "palette": {
+      "background_page": "#0B0F17",
+      "background_card": "#151D2A",
+      "background_elevated": "#1E293B",
+      "border": "#2A364F",
+      "border_subtle": "#1E293D",
+      "primary_accent": "#F97316",
+      "primary_accent_hover": "#EA580C",
+      "secondary_accent": "#38BDF8",
+      "destructive": "#EF4444",
+      "status_online": "#10B981",
+      "status_warning": "#F59E0B",
+      "status_offline": "#64748B",
+      "text_bright": "#F8FAFC",
+      "text_body": "#CBD5E1",
+      "text_muted": "#94A3B8",
+      "player_screen_bg": "#000000"
+    }
+  },
+  "layout_and_navigation": {
+    "mobile_first": true,
+    "header_bar": "Sticky header with live RFID status dot indicator ('RFID-Läsare: Ansluten'), current active playing item preview badge, and quick action toggle to full screen 1280x720 player view.",
+    "tabs_navigation": [
+      {
+        "id": "status",
+        "label": "Översikt",
+        "icon": "Activity"
+      },
+      {
+        "id": "playlists",
+        "label": "Spellistor",
+        "icon": "ListMusic"
+      },
+      {
+        "id": "media",
+        "label": "Mediabibliotek",
+        "icon": "FolderMedia"
+      },
+      {
+        "id": "rfid",
+        "label": "RFID-Taggar",
+        "icon": "Radio"
+      },
+      {
+        "id": "idle",
+        "label": "Tomgångsskärm",
+        "icon": "Monitor"
+      },
+      {
+        "id": "settings",
+        "label": "Inställningar",
+        "icon": "Settings"
+      }
+    ],
+    "player_view": "Dedicated 1280x720 (16:9 aspect ratio) display container at `/player` or in-app preview modal. Pure pitch black background `#000000`. No UI headers or borders when playing."
+  },
+  "key_features_design": {
+    "auth_modal": {
+      "title": "Admin-inloggning",
+      "description": "Ange admin-lösenord för att hantera Raspberry Pi spelaren.",
+      "inputs": ["Lösenord"]
+    },
+    "status_bar": {
+      "rfid_status_badge": "Live websocket/polling RFID hardware connection pulse indicator (Grön = Online, Gul = Inläsning pågår, Röd = Frånkopplad)",
+      "now_playing_badge": "Visar nuvarande spår/visningsläge eller 'Tomgångsskärm aktiv'",
+      "simulator": "Inbyggd RFID-simulator för testning (välj RFID-tagg och trigga skanning med ett klick)"
+    },
+    "playlist_editor": {
+      "mode_switch": "Välj typ: Bildspel med Ljud ELLER Videofil",
+      "slideshow_controls": {
+        "audio_selector": "Kopplat ljudspår (.mp3/.wav)",
+        "duration_mode_toggle": "Längdbestämning: Ljudfilens längd ELLER Bilder bestämmer längd",
+        "slide_list": "Draggable/Reorderable stillbilder med per-bild visningstid (sekunder), Ken Burns-effekt (Panora Vänster, Panora Höger, Zooma In, Zooma Ut, Mjuk Drift) och crossfade övergångstid slider (0.5s - 3s)"
+      }
+    },
+    "media_library": {
+      "upload_area": "Drag-and-drop zon med filtypsfilter (Bilder: JPG/PNG/WebP, Ljud: MP3/WAV, Video: MP4/WebM) och uppladdningsindikator med procentual framstegsstapel",
+      "grid": "Visuellt galleri med förhandsvisning, filstorlek, upplösning och radera-knapp"
+    },
+    "rfid_manager": {
+      "tag_table": "Tabell över registrerade RFID-taggar med kopplad spellista, tag-ID (Hex format), senast skannad och 'Radera'-knapp",
+      "learning_modal": "Knapp: 'Lär in ny RFID-tagg' - Visar modal med väntande animation tills en fysisk eller simulerad RFID-tagg skannas, följt av koppling till valfri spellista"
+    },
+    "idle_screen": {
+      "selector": "Välj vad som visas när inget spelas: Stillbild ELLER Videoloop. Förhandsvisning direkt i gränssnittet."
+    },
+    "settings": {
+      "wifi_ap": "Ändra Access Point SSID & WPA2-Lösenord",
+      "admin_password": "Ändra admin-lösenord",
+      "system_actions": "Omstart av Pi / Starta om Spelare"
+    }
+  },
+  "ken_burns_effects": {
+    "zoom_in": "transform: scale(1.0) -> scale(1.18); transform-origin: center center;",
+    "zoom_out": "transform: scale(1.18) -> scale(1.0); transform-origin: center center;",
+    "pan_left": "transform: scale(1.12) translate(0%, 0%) -> scale(1.12) translate(-4%, 0%);",
+    "pan_right": "transform: scale(1.12) translate(-4%, 0%) -> scale(1.12) translate(0%, 0%);",
+    "subtle_drift": "transform: scale(1.05) translate(0%, 0%) -> scale(1.12) translate(-2%, -2%);"
+  },
+  "media_urls": [
+    {
+      "category": "sample_images",
+      "description": "Exempelbilder för förinstallerat bildspel / tomgångsskärm",
+      "url": "https://images.unsplash.com/photo-1534067058742-a4585f7d4ff4?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzZ8MHwxfHNlYXJjaHwxfHxzY2FuZGluYXZpYSUyMGxhbmRzY2FwZSUyMG5hdHVyZSUyMGFydHdvcmt8ZW58MHx8fHwxNzkzMzU2NDg0fDA&ixlib=rb-4.1.0&q=85"
+    },
+    {
+      "category": "sample_images",
+      "description": "Fjäll och sjö i Skandinavien",
+      "url": "https://images.unsplash.com/photo-1667560756085-b821e52b9b36?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzZ8MHwxfHNlYXJjaHwzfHxzY2FuZGluYXZpYSUyMGxhbmRzY2FwZSUyMG5hdHVyZSUyMGFydHdvcmt8ZW58MHx8fHwxNzkzMzU2NDg0fDA&ixlib=rb-4.1.0&q=85"
+    },
+    {
+      "category": "sample_images",
+      "description": "Rödastugor vid kusten",
+      "url": "https://images.unsplash.com/photo-1554140781-33058d9962b9?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjY2NzZ8MHwxfHNlYXJjaHwyfHxzY2FuZGluYXZpYSUyMGxhbmRzY2FwZSUyMG5hdHVyZSUyMGFydHdvcmt8ZW58MHx8fHwxNzkzMzU2NDg0fDA&ixlib=rb-4.1.0&q=85"
+    }
+  ],
+  "accessibility_and_testing": {
+    "data_testid_rules": "All interactive elements MUST include explicit kebab-case data-testid attributes (e.g. data-testid='admin-login-password-input', data-testid='rfid-scan-simulate-button', data-testid='learn-rfid-modal-open-button', data-testid='playlist-save-button', data-testid='upload-media-input').",
+    "touch_targets": "Minimum 44px x 44px touch targets on mobile captive portal controls.",
+    "contrast": "All text elements meet WCAG AA high contrast ratios on dark backgrounds."
+  },
+  "UNIVERSAL GUIDELINES FOR MAIN AGENT": [
+    "You tend to converge toward generic, 'on distribution' outputs. In frontend design, this creates what users call the 'AI slop' aesthetic. Avoid this: make creative, distinctive frontends that surprise and delight.",
+    "Dark colors look good when used independently without gradients. DO NOT use dark colors as gradients",
+    "Don't make generic centered layouts, simplistic gradients, and uniform styling.",
+    "Create depth through layered design elements with z-index hierarchy",
+    "Use glass-morphism effects with backdrop filters (12-24px blur)",
+    "You MUST NOT apply universal transition. Eg: transition: all. This results in breaking transforms. Always add transitions for specific interactive elements like button, input excluding transforms",
+    "You MUST NOT center align the app container, ie do not add .App { text-align: center; } in the css file. This disrupts the human natural reading flow of text",
+    "Always use modern button styles like pill-shaped, or sharp button with interaction animations & color relevant to the app style",
+    "NEVER: use AI assistant Emoji characters like 🤖🧠💭💡🔮🎯 etc for icons.",
+    "Every interaction needs micro-animations - hover states, transitions, parallax effects, and entrance animations. Static = dead.",
+    "Use 2-3x more spacing than feels comfortable. Cramped designs look cheap.",
+    "Subtle grain textures, noise overlays, custom cursors, selection states, and loading animations: separates good from extraordinary.",
+    "Main agent relies on these image URLs. Missing categories (especially sponsor logos) = main agent will use placeholder text which is FORBIDDEN"
+  ]
+}

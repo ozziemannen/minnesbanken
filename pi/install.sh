@@ -1,0 +1,140 @@
+#!/usr/bin/env bash
+# Installerar Mediaspelaren på Raspberry Pi OS Bookworm Lite.
+# Kör från projektmappen:  sudo SSID="Mediaspelare" WIFI_PASS="hemligt123" ADMIN_PASS="admin1234" ./pi/install.sh
+set -euo pipefail
+[ "$EUID" -eq 0 ] || { echo "Kör med sudo"; exit 1; }
+
+APP_USER=${SUDO_USER:-pi}
+SRC=$(cd "$(dirname "$0")/.." && pwd)
+DEST=/opt/mediaspelare
+SSID=${SSID:-Mediaspelare}
+WIFI_PASS=${WIFI_PASS:-mediaspelare}
+ADMIN_PASS=${ADMIN_PASS:-admin1234}
+COUNTRY=${COUNTRY:-SE}
+ROTATE=${ROTATE:-90}
+AP_IP=10.42.0.1
+AP_CON=mediaspelare-ap
+
+[ ${#WIFI_PASS} -ge 8 ] || { echo "WIFI_PASS måste vara minst 8 tecken"; exit 1; }
+[ -f "$SRC/pi/www/index.html" ] || { echo "Saknar $SRC/pi/www (förbyggd admin-sida)"; exit 1; }
+
+echo "==> Paket"
+apt-get update
+apt-get install -y python3-venv python3-pip python3-rpi.gpio python3-spidev python3-bcrypt python3-pil python3-jwt \
+  cage wlr-randr curl dnsmasq-base network-manager alsa-utils fonts-dejavu-core
+apt-get install -y chromium-browser || apt-get install -y chromium
+
+echo "==> SPI, wifi-land, grafiskt läge"
+raspi-config nonint do_spi 0
+raspi-config nonint do_wifi_country "$COUNTRY" || true
+rfkill unblock wifi || true
+usermod -aG spi,gpio,video,audio,render,input "$APP_USER"
+
+echo "==> Filer"
+mkdir -p "$DEST/backend" "$DEST/data/media"
+cp "$SRC/backend/server.py" "$DEST/backend/server.py"
+cp "$SRC/pi/rfid_reader.py" "$SRC/pi/kiosk.sh" "$DEST/"
+chmod +x "$DEST/kiosk.sh"
+rm -rf "$DEST/www" && cp -r "$SRC/pi/www" "$DEST/www"
+echo "ROTATE=$ROTATE" > "$DEST/kiosk.conf"
+
+if [ ! -f "$DEST/backend/.env" ]; then
+  cat > "$DEST/backend/.env" <<EOF
+DATA_DIR=$DEST/data
+JWT_SECRET=$(openssl rand -hex 32)
+DEVICE_TOKEN=$(openssl rand -hex 16)
+ADMIN_DEFAULT_PASSWORD=$ADMIN_PASS
+WIFI_SSID=$SSID
+WIFI_PASSWORD=$WIFI_PASS
+CAPTIVE_HOST=$AP_IP
+FRONTEND_DIR=$DEST/www
+AP_CONNECTION=$AP_CON
+CORS_ORIGINS=*
+EOF
+fi
+chown -R "$APP_USER:$APP_USER" "$DEST"
+chmod 600 "$DEST/backend/.env"
+
+echo "==> Python-miljö"
+sudo -u "$APP_USER" python3 -m venv --system-site-packages "$DEST/venv"
+sudo -u "$APP_USER" "$DEST/venv/bin/pip" install --upgrade "fastapi>=0.110" "uvicorn>=0.29" python-multipart python-dotenv mfrc522
+
+echo "==> Accesspunkt + captive portal"
+nmcli con delete "$AP_CON" >/dev/null 2>&1 || true
+nmcli con add type wifi ifname wlan0 con-name "$AP_CON" autoconnect yes ssid "$SSID" \
+  802-11-wireless.mode ap 802-11-wireless.band bg 802-11-wireless.channel 6 \
+  ipv4.method shared ipv4.addresses "$AP_IP/24" ipv6.method disabled \
+  wifi-sec.key-mgmt wpa-psk wifi-sec.proto rsn wifi-sec.pairwise ccmp wifi-sec.group ccmp wifi-sec.psk "$WIFI_PASS"
+nmcli con modify "$AP_CON" connection.autoconnect-priority 100
+mkdir -p /etc/NetworkManager/dnsmasq-shared.d
+cat > /etc/NetworkManager/dnsmasq-shared.d/captive.conf <<EOF
+address=/#/$AP_IP
+dhcp-option=114,http://$AP_IP/admin
+EOF
+cat > /etc/sudoers.d/mediaspelare <<EOF
+$APP_USER ALL=(root) NOPASSWD: /usr/bin/nmcli, /usr/sbin/reboot, /usr/bin/systemctl restart mediaspelare-kiosk
+EOF
+chmod 440 /etc/sudoers.d/mediaspelare
+
+echo "==> Tjänster"
+cat > /etc/systemd/system/mediaspelare.service <<EOF
+[Unit]
+Description=Mediaspelare backend
+After=network.target
+[Service]
+User=$APP_USER
+WorkingDirectory=$DEST/backend
+ExecStart=$DEST/venv/bin/uvicorn server:app --host 0.0.0.0 --port 80
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+Restart=always
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > /etc/systemd/system/mediaspelare-rfid.service <<EOF
+[Unit]
+Description=Mediaspelare RFID-läsare (RC522)
+After=mediaspelare.service
+[Service]
+User=$APP_USER
+EnvironmentFile=$DEST/backend/.env
+ExecStart=$DEST/venv/bin/python $DEST/rfid_reader.py
+Restart=always
+RestartSec=3
+[Install]
+WantedBy=multi-user.target
+EOF
+
+cat > /etc/systemd/system/mediaspelare-kiosk.service <<EOF
+[Unit]
+Description=Mediaspelare helskärmsspelare
+After=systemd-user-sessions.service mediaspelare.service
+Conflicts=getty@tty1.service
+[Service]
+User=$APP_USER
+PAMName=login
+TTYPath=/dev/tty1
+TTYReset=yes
+TTYVHangup=yes
+TTYVTDisallocate=yes
+StandardInput=tty-fail
+StandardOutput=journal
+UtmpIdentifier=tty1
+UtmpMode=user
+Environment=XDG_SESSION_TYPE=wayland
+ExecStart=/usr/bin/cage -d -s -- $DEST/kiosk.sh
+Restart=always
+RestartSec=3
+[Install]
+WantedBy=graphical.target
+EOF
+
+systemctl daemon-reload
+systemctl disable getty@tty1.service || true
+systemctl set-default graphical.target
+systemctl enable mediaspelare.service mediaspelare-rfid.service mediaspelare-kiosk.service
+
+echo
+echo "Klart! Starta om med:  sudo reboot"
+echo "Anslut sedan till wifi '$SSID' (lösenord: $WIFI_PASS) – admin-sidan öppnas automatiskt,"
+echo "annars gå till http://$AP_IP/admin  (admin-lösenord: $ADMIN_PASS)"
