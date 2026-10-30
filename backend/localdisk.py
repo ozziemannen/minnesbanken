@@ -59,10 +59,19 @@ def read_backup(zip_path: Path) -> dict:
 
 
 def extract_media(zip_path: Path, media_dir: Path, filenames: set) -> None:
-    for old in media_dir.iterdir():
-        if old.is_file() and old.name not in filenames:
-            old.unlink()
-    with zipfile.ZipFile(zip_path) as z:
-        for name in filenames:
-            with z.open(f"media/{name}") as src:
-                write_stream(src, media_dir / name)
+    staging = media_dir.with_name(media_dir.name + ".new")
+    old = media_dir.with_name(media_dir.name + ".old")
+    shutil.rmtree(staging, ignore_errors=True)
+    staging.mkdir()
+    try:
+        with zipfile.ZipFile(zip_path) as z:
+            for name in filenames:
+                with z.open(f"media/{name}") as src:
+                    write_stream(src, staging / name)
+    except Exception:
+        shutil.rmtree(staging, ignore_errors=True)
+        raise
+    shutil.rmtree(old, ignore_errors=True)
+    media_dir.rename(old)
+    staging.rename(media_dir)
+    shutil.rmtree(old, ignore_errors=True)

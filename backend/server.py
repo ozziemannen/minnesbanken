@@ -455,24 +455,67 @@ async def backup_download(t: str):
                              headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
+def clean_backup(meta: dict) -> dict:
+    media = []
+    for m in meta["media"]:
+        kind = KIND_BY_EXT.get(Path(m["filename"]).suffix.lower())
+        if kind and isinstance(m.get("id"), str):
+            media.append({"id": m["id"], "filename": m["filename"], "name": str(m.get("name") or m["filename"]), "kind": kind,
+                          "size": m.get("size"), "width": m.get("width"), "height": m.get("height"), "created_at": m.get("created_at")})
+    kinds = {m["id"]: m["kind"] for m in media}
+    playlists = []
+    for p in meta["playlists"]:
+        if not isinstance(p, dict) or not isinstance(p.get("id"), str):
+            continue
+        try:
+            doc = PlaylistIn(**p).model_dump()
+        except Exception:
+            continue
+        doc["slides"] = [s for s in doc["slides"] if kinds.get(s["media_id"]) == "image"]
+        if doc["audio_id"] and kinds.get(doc["audio_id"]) != "audio":
+            doc["audio_id"] = None
+        if doc["video_id"] and kinds.get(doc["video_id"]) != "video":
+            doc["video_id"] = None
+        playlists.append({"id": p["id"], **doc, "created_at": p.get("created_at")})
+    pids = {p["id"] for p in playlists}
+    tags = []
+    for t in meta["tags"]:
+        try:
+            tag = TagIn(**t)
+        except Exception:
+            continue
+        uid = tag.uid.strip().upper()
+        if re.fullmatch(r"[0-9A-F:]{2,40}", uid):
+            tags.append({"uid": uid, "name": tag.name, "playlist_id": tag.playlist_id if tag.playlist_id in pids else None,
+                         "created_at": t.get("created_at"), "last_seen": t.get("last_seen")})
+    restored = meta.get("settings") if isinstance(meta.get("settings"), dict) else {}
+    try:
+        volume = max(0, min(100, int(restored.get("volume", settings["volume"]))))
+    except (TypeError, ValueError):
+        volume = settings["volume"]
+    idle = restored.get("idle_media_id")
+    return {"media": media, "playlists": playlists, "tags": tags, "volume": volume,
+            "idle_media_id": idle if kinds.get(idle) in ("image", "video") else None}
+
+
 @api.post("/admin/restore")
 async def restore(file: UploadFile = File(...), _=Depends(require_admin)):
     tmp = DATA_DIR / "restore.tmp.zip"
     try:
         await run_in_threadpool(write_stream, file.file, tmp)
         try:
-            meta = await run_in_threadpool(read_backup, tmp)
+            meta = clean_backup(await run_in_threadpool(read_backup, tmp))
         except Exception:
             raise HTTPException(status_code=400, detail="Filen är ingen giltig säkerhetskopia")
-        await run_in_threadpool(extract_media, tmp, MEDIA_DIR, {m["filename"] for m in meta["media"]})
+        try:
+            await run_in_threadpool(extract_media, tmp, MEDIA_DIR, {m["filename"] for m in meta["media"]})
+        except Exception:
+            raise HTTPException(status_code=400, detail="Mediafilerna kunde inte packas upp – inget ändrades")
     finally:
         tmp.unlink(missing_ok=True)
     stop_playback()
     store.data.update(media=meta["media"], playlists=meta["playlists"], tags=meta["tags"])
-    ids = {m["id"] for m in meta["media"]}
-    restored = meta.get("settings") or {}
-    settings["idle_media_id"] = restored.get("idle_media_id") if restored.get("idle_media_id") in ids else None
-    settings["volume"] = int(restored.get("volume", settings["volume"]))
+    settings.update(idle_media_id=meta["idle_media_id"], volume=meta["volume"])
     store.save()
     return {"media": len(meta["media"]), "playlists": len(meta["playlists"]), "tags": len(meta["tags"])}
 

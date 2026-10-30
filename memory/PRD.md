@@ -9,6 +9,7 @@ FastAPI (backend/server.py) with JSON-file store + local media dir (offline, no 
 - Auth (bcrypt+JWT, global lockout), media upload (auto downscale), playlists editor, tags learn/link/delete, simulator, idle, wifi/password settings, system actions on Pi
 - Player: crossfade + Ken Burns effects, audio/images length modes, video
 - Recolour to #C94A18, logo on login
+- Fade-out (1.2s, picture + audio) to idle; volume slider (Overview); backup download (streamed zip) + validated atomic restore (Settings)
 ## Backlog
-- P1: fade-out at end of playback; volume control in admin
+- P1: logo on idle screen; schedule
 - P2: schedule, backup/restore export

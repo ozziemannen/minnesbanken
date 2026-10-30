@@ -1,0 +1,37 @@
+{
+  "summary": "Tested the new fade-out, volume and backup/restore features, plus a regression run. Backend: 28 of 29 pytest tests pass. That covers the 21 existing tests and 8 new ones in tests/test_backup_volume.py. The new tests cover the volume endpoint (set, check in /player/state and /admin/status, 422 out of range, 401 without auth), the backup token (401 without auth, 401 for a bad token or an admin JWT, 422 with no t), the zip contents (backup.json plus a matching media/* entry for every media item), an invalid zip giving 400 'Filen är ingen giltig säkerhetskopia', and a full restore roundtrip. In the roundtrip, the TEST_ playlist and media were removed, the media file outside the backup returned 404, volume was restored and playback went to idle. The one failure: a backup.json with settings.volume='abc' makes restore return 500. Frontend: /player fades correctly. On admin stop, data-fading becomes 'true', opacity drops from 1 to 0 and audio volume from 0.6 to 0 over about 1.2s, then the playback element is removed and the idle image shows. Images-mode end also fades, starting about 1.29s after the last scan (2 slides of 1s) and lasting about 1.29s. Restarting during a fade switches straight to the new session (one element, opacity 1). Tag behaviour still works: a different tag switches immediately (no fade, old audio gone), the same tag is ignored, and a scan after the playlist ended starts it again. Audio volume follows the admin setting (60 gives 0.6, PUT 30 gives 0.3). Overview volume card: the slider responds to keyboard and click, and the change commits through PUT and shows up in /player/state. Settings backup card: 'Ladda ner' downloads mediaspelare-backup-YYYYMMDD-HHMM.zip (5 entries). An invalid zip shows an error toast. Restore through the UI shows the confirm dialog and the toast 'Återställt: 1 uppspelningar, 2 taggar, 4 filer', and the TEST_ playlist is gone from Översikt.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/restore", "issue": "A backup.json with settings.volume that is not a number (e.g. 'abc') causes a 500 (ValueError in int(), server.py:475). By then extract_media has already deleted and replaced the files in MEDIA_DIR, and store.data has been changed in memory but not saved. data.json on disk then points to media files that no longer exist. A volume such as 500 is not clamped either. Validate and clamp settings (0-100) inside read_backup, before any files are touched."},
+      {"endpoint": "POST /api/admin/restore", "issue": "Entries in playlists and tags are not validated. A backup with playlists=[{'foo':1}] and tags=['junk'] returned 200 and was stored. A tag that is a string makes store.find crash (str.get) on the next scan of an unknown or later uid. Validate each entry with PlaylistIn/TagIn-like models (and media id/kind refs) in read_backup."},
+      {"endpoint": "POST /api/admin/restore (localdisk.extract_media)", "issue": "Existing media files are deleted before the new ones are extracted. If extraction fails partway (bad CRC or disk full on the SD card), the media is half wiped and the store is not updated. Extract to a temporary directory and swap or rename it in, or delete the old files only after extraction succeeds."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Overview", "issues": ["Each arrow-key step on the volume slider commits its own PUT /admin/volume (Radix onValueCommit fires on every key step). It works but sends many requests; a debounce would be optional."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_mediaspelare_api.py", "/app/backend/tests/test_backup_volume.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Make restore validate backup.json fully before touching any files: clamp and convert settings.volume to an int (0-100) without a 500, and validate playlist and tag entries. Then the 'test_bad_volume_in_backup' test will pass.",
+    "Make extract_media atomic (extract to a temp directory, then swap) so a failed restore cannot leave the media folder half wiped."
+  ],
+  "critical_code_review_comments": [
+    "server.py is now 638 lines, close to the 700-line limit. Consider moving backup/restore into its own module.",
+    "Restore order: write tmp, read_backup, extract_media (deletes files), then the store update. Anything that throws after extract_media leaves the in-memory store and the disk out of sync.",
+    "The backup token goes in the query string, lasts 2 minutes and can be reused. That is fine on an offline Pi, but the token ends up in server and proxy logs.",
+    "Player fade logic is clean. key={shown.session} forces a remount on a new session, fading blocks the Slideshow step timer, and useVolume ramps the audio down in step with the opacity."
+  ],
+  "updated_files": ["/app/backend/tests/test_backup_volume.py"],
+  "success_rate": {"backend": "97% (28/29)", "frontend": "100%"},
+  "test_credentials": "Admin password: mediaspelare (/app/memory/test_credentials.md). DEVICE_TOKEN is read from backend/.env by the test file.",
+  "seed_data_creation": "None persisted. A TEST_fade playlist and tag DE57FA01, plus TEST_rt and TEST_restore_ui, were created and then removed by delete or restore. The seed data is intact at the end: s1-s3.jpg and ton.wav (all served 200), playlist 'Skandinavisk sommar', tags A1B2C3D4 and DB7FE876, the idle image, volume 60 and status idle. A safety backup is at /tmp/mediaspelare_safety_backup.zip.",
+  "retest_needed": true,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run with `cd /app/backend && python -m pytest tests/ -n 0`. test_backup_volume.py downloads a backup to /tmp/mediaspelare_safety_backup.zip and restores it at the end, so seed data survives. It must run before or in the same session as the roundtrip test (it does, by file order). <audio> on /player is hidden, so use state='attached' in Playwright waits. The admin JWT is in localStorage key 'ms_token'. Login lockout is global, so log in only a few times.",
+  "rca of the issue": "Restore 500: server.py:475 calls int(restored.get('volume')) on data from the uploaded file after extract_media has already run. Reproduce: download a backup, change backup.json settings.volume to 'abc', zip it again and POST it to /api/admin/restore. The result is a 500 with media already replaced. Fix: validate and normalise meta in read_backup (e.g. with a pydantic BackupMeta model) and clamp the volume."
+}
