@@ -32,6 +32,12 @@ function useAdminData() {
   const reloadStatus = useCallback(async () => {
     try { setStatus((await api.get("/admin/status")).data); } catch {}
   }, []);
+  const pending = media.some((m) => m.loudness_status === "pending");
+  useEffect(() => {
+    if (!pending) return;
+    const t = setInterval(() => api.get("/admin/media").then((r) => setMedia(r.data)).catch(() => {}), 3000);
+    return () => clearInterval(t);
+  }, [pending]);
   useEffect(() => {
     api.post("/admin/time", { epoch_ms: Date.now() }).catch(() => {});
     reload().catch(() => {});

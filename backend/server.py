@@ -198,7 +198,7 @@ async def upload_media(file: UploadFile = File(...), _=Depends(require_admin)):
     store.data["media"].append(doc)
     store.save()
     if kind in ("audio", "video"):
-        loudness_queue.put_nowait(mid)
+        enqueue_measure(mid)
     return {**doc, "url": f"/api/media/{doc['filename']}"}
 
 
@@ -245,21 +245,34 @@ async def measure(path: Path) -> tuple:
 async def loudness_worker():
     while True:
         mid = await loudness_queue.get()
-        m = store.find("media", "id", mid)
-        if not m:
-            continue
+        queued.discard(mid)
         try:
-            status, lufs = await measure(MEDIA_DIR / m["filename"])
+            m = store.find("media", "id", mid)
+            if not m:
+                continue
+            try:
+                status, lufs = await measure(MEDIA_DIR / m["filename"])
+            except Exception as e:
+                logger.warning("Ljudmätning misslyckades för %s: %s", m["name"], e)
+                status, lufs = "failed", None
+            m = store.find("media", "id", mid)
+            if not m:
+                continue
+            m["loudness_status"] = status
+            m["loudness"] = round(lufs, 1) if lufs is not None else None
+            m["suggested_level"] = suggested_level(lufs) if lufs is not None else None
+            store.save()
         except Exception as e:
-            logger.warning("Ljudmätning misslyckades för %s: %s", m["name"], e)
-            status, lufs = "failed", None
-        m = store.find("media", "id", mid)
-        if not m:
-            continue
-        m["loudness_status"] = status
-        m["loudness"] = round(lufs, 1) if lufs is not None else None
-        m["suggested_level"] = suggested_level(lufs) if lufs is not None else None
-        store.save()
+            logger.error("Fel i ljudmätningen: %s", e)
+
+
+queued: set = set()
+
+
+def enqueue_measure(mid: str):
+    if mid not in queued:
+        queued.add(mid)
+        loudness_queue.put_nowait(mid)
 
 
 @api.post("/admin/media/{media_id}/measure")
@@ -269,7 +282,7 @@ async def remeasure(media_id: str, _=Depends(require_admin)):
         raise HTTPException(status_code=404, detail="Hittades inte")
     m["loudness_status"] = "pending"
     store.save()
-    loudness_queue.put_nowait(media_id)
+    enqueue_measure(media_id)
     return {"ok": True}
 
 
@@ -568,6 +581,17 @@ async def backup_download(t: str):
                              headers={"Content-Disposition": f'attachment; filename="{name}"'})
 
 
+def loudness_from_backup(m: dict, kind: str) -> dict:
+    if kind not in ("audio", "video"):
+        return {}
+    lufs = m.get("loudness")
+    if m.get("loudness_status") == "done" and isinstance(lufs, (int, float)) and -70 < lufs < 10:
+        return {"loudness_status": "done", "loudness": round(float(lufs), 1), "suggested_level": suggested_level(lufs)}
+    if m.get("loudness_status") == "none":
+        return {"loudness_status": "none", "loudness": None, "suggested_level": None}
+    return {"loudness_status": "pending"}
+
+
 def clean_backup(meta: dict) -> dict:
     media = []
     for m in meta["media"]:
@@ -575,7 +599,7 @@ def clean_backup(meta: dict) -> dict:
         if kind and isinstance(m.get("id"), str):
             media.append({"id": m["id"], "filename": m["filename"], "name": str(m.get("name") or m["filename"]), "kind": kind,
                           "size": m.get("size"), "width": m.get("width"), "height": m.get("height"), "created_at": m.get("created_at"),
-                          **({"loudness_status": "pending"} if kind in ("audio", "video") else {})})
+                          **loudness_from_backup(m, kind)})
     kinds = {m["id"]: m["kind"] for m in media}
     playlists = []
     for p in meta["playlists"]:
@@ -646,7 +670,7 @@ async def restore(file: UploadFile = File(...), _=Depends(require_admin)):
     store.save()
     for m in meta["media"]:
         if m.get("loudness_status") == "pending":
-            loudness_queue.put_nowait(m["id"])
+            enqueue_measure(m["id"])
     return {"media": len(meta["media"]), "playlists": len(meta["playlists"]), "tags": len(meta["tags"])}
 
 
@@ -935,7 +959,7 @@ async def schedule_loop():
     asyncio.create_task(loudness_worker())
     for m in store.data["media"]:
         if m["kind"] in ("audio", "video") and m.get("loudness_status") in (None, "pending"):
-            loudness_queue.put_nowait(m["id"])
+            enqueue_measure(m["id"])
 
 
 @api.put("/admin/schedule")

@@ -1,0 +1,42 @@
+{
+  "summary": "Tested automatic loudness levelling (EBU R128 via imageio-ffmpeg) end to end in the backend and frontend. New file /app/backend/tests/test_loudness.py: 8/8 pass. Quiet sine (amp 1000) measured -34.0 LUFS -> 200%, loud sine (amp 20000) -7.9 LUFS -> 40%, seed ton.wav -18.4 -> 130%. Silent file -> 'none', garbage mp3 -> 'failed', images have no loudness fields, /measure returns 404 for images and unknown ids and 401 without auth, auto-level updates volumes and running it again changes nothing, restore re-measures audio. A generated mp4 measured -47.8 LUFS -> 200%. Full regression `pytest tests/ -n 0`: 71/71 pass. UI checks passed: media cards show 'X LUFS · förslag Y%'; 'Mäter ljudnivå…' appears while pending; the 3s auto-refresh changes pending to 'Kunde inte mätas' + 'Mät igen'; 'Mät igen' re-queues. In the editor the slider is set automatically for audio (200, then 40) and for video (200). [level-suggestion] text is correct. The apply button appears only when the slider differs, and clicking it resets the slider to 40. [auto-level-all-button] -> confirm -> toast '1 uppspelningar justerades' and cards show 'ljudnivå 130%'. A second run gives 'Alla nivåer stämmer redan'. Cleanup done: all TEST_ media and playlists were deleted and the seed level was reset to 100.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "POST /api/admin/media/{id}/measure", "issue": "No de-duplication. Each call does loudness_queue.put_nowait even if the item is already pending or queued. I fired 25 rapid calls and all 25 measurements were queued. After the first one finishes the status becomes 'done' while 24 duplicates are still queued. On a Pi 3 with long videos this blocks measurement of other files for a long time. Suggestion: keep a set of queued ids and skip ids already in it."},
+      {"endpoint": "loudness_worker", "issue": "store.save() and the status update are outside the try. Any exception there (e.g. disk full on the SD card) silently kills the background task, and later uploads stay 'pending' forever. Wrap the whole loop body in try/except."},
+      {"endpoint": "POST /api/admin/restore", "issue": "clean_backup drops the measured loudness and suggested_level from the backup and re-measures everything. This is by design per the request, but on a Pi 3 with many long videos it creates a long queue. Optionally keep valid values from the backup."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [
+      {"flow": "Playlist editor with media still being measured", "issue": "The editor and the Playlists tab use the media list loaded once; only MediaLibrary polls. If the user uploads a file and opens the editor right away, the suggestion stays 'Mäter ljudnivån…'. Choosing that file does not auto-set the level because suggested_level is missing in the stale copy. The user must close and reopen. Suggestion: poll in Admin while any media is pending, or poll in the editor.", "affected_selectors": ["[data-testid='level-suggestion']", "[data-testid='playlist-level-value']"]},
+      {"flow": "Editor kind switch", "issue": "Switching between slideshow and video does not auto-apply the other source's suggestion. The level is auto-set only from the Select onValueChange. The apply button is shown, so this is low impact.", "affected_selectors": ["[data-testid='playlist-kind-video']"]}
+    ],
+    "design_issues": [
+      {"screen": "Playlists toast", "issues": ["Swedish plural: '1 uppspelningar justerades' should be '1 uppspelning justerades' when changed == 1"]},
+      {"screen": "Media cards", "issues": ["The loudness line is 0.68rem. The pending/none/failed text is text-slate-500 on #151D2A, which is small and low contrast."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_loudness.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "De-duplicate loudness_queue entries in /admin/media/{id}/measure (and on upload/restore/startup)",
+    "Wrap the loudness_worker loop body in try/except so the worker cannot die",
+    "Refresh media in the editor/Admin while any item is loudness_status 'pending' so the auto suggestion works right after upload",
+    "Fix the singular toast text for changed == 1"
+  ],
+  "critical_code_review_comments": [
+    "server.py suggested_level matches the spec: 100*10^((-16-LUFS)/20), rounded to a multiple of 5, clamped to 10..200. Verified against 4 measured values.",
+    "measure(): silence detection relies on LUFS <= -69 (ffmpeg reports -70 for silence), so the silent wav -> 'none' works. The 'does not contain any stream' check covers audio-less video.",
+    "auto_level uses a truthy check on suggested_level. That is fine because the minimum is 10.",
+    "server.py is about 1000 lines; consider splitting (loudness, backup, schedule modules)."
+  ],
+  "updated_files": ["/app/backend/tests/test_loudness.py"],
+  "success_rate": {"backend": "100% (71/71 including 8 new loudness tests)", "frontend": "100% of the requested flows (minor UX notes)"},
+  "test_credentials": "Admin password: mediaspelare (/app/memory/test_credentials.md)",
+  "seed_data_creation": "None persisted. All TEST_ media and playlists were deleted. Seed 'Skandinavisk sommar' level was reset to 100 (auto-level had set it to 130). Final state: 1 playlist, media ton.wav (done -18.4/130) plus s1-s3.jpg.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `cd /app/backend && python -m pytest tests/ -n 0` (~30s). test_loudness.py generates wavs with the wave module and its teardown resets the seed level to 100. Measurement is very fast in preview (~0.5s for a 10-min wav), so to see 'pending' in the UI, flood /measure on another file and then click 'Mät igen'. ffmpeg path: imageio_ffmpeg.get_ffmpeg_exe(), usable for generating a test mp4 with lavfi. JWT in localStorage 'ms_token'. Editor testids: playlist-audio-select, playlist-video-select, playlist-kind-video, playlist-level-value, playlist-level-slider [role=slider], level-suggestion, apply-suggestion-button."
+}

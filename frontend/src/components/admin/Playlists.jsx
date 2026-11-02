@@ -16,7 +16,7 @@ export default function Playlists({ playlists, media, tags, reload, reloadStatus
     catch (e) { toast.error(errMsg(e)); }
   };
   const autoLevelAll = async () => {
-    try { const { data } = await api.post("/admin/playlists/auto-level"); toast.success(data.changed ? `${data.changed} uppspelningar justerades` : "Alla nivåer stämmer redan"); reload(); }
+    try { const { data } = await api.post("/admin/playlists/auto-level"); toast.success(data.changed ? `${data.changed} ${data.changed === 1 ? "uppspelning" : "uppspelningar"} justerades` : "Alla nivåer stämmer redan"); reload(); }
     catch (e) { toast.error(errMsg(e)); }
   };
   const play = async (p) => {

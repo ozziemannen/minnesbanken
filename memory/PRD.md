@@ -13,6 +13,7 @@ FastAPI (backend/server.py) with JSON-file store + local media dir (offline, no 
 - Tag statistics (per day 14d + total, reset), phone preview of playlists/drafts, opening-hours schedule (screen off via backlight + black overlay, tags ignored, play blocked), automatic Pi clock sync from admin phone
 - Slide captions, exception days (closed/special hours), Excel export of tag stats (openpyxl)
 - Per-playlist sound level 10–200% (Web Audio gain above 100%), multiplied with master volume
+- Automatic loudness measurement (ffmpeg ebur128, target -16 LUFS) on upload/restore/startup with de-duplicated queue; suggested level auto-applied in editor; "Utjämna ljudnivåer" bulk action
 ## Backlog
 - P1: logo on idle screen
 - P2: schedule, backup/restore export

@@ -188,7 +188,7 @@ export default function PlaylistEditor({ initial, media, volume, onClose, onSave
             <label className="label-mono mb-2 block">Namn</label>
             <input className={field} value={d.name} onChange={(e) => set({ name: e.target.value })} placeholder="T.ex. Sommaren 1987" data-testid="playlist-name-input" />
           </div>
-          <Segmented testid="playlist-kind" value={d.kind} onChange={(v) => set({ kind: v })}
+          <Segmented testid="playlist-kind" value={d.kind} onChange={(v) => set({ kind: v, ...autoLevel(v === "video" ? byId[d.video_id] : byId[d.audio_id]) })}
             options={[{ value: "slideshow", label: "Bildspel + ljud", icon: <Images className="h-3.5 w-3.5" /> }, { value: "video", label: "Videofil", icon: <Film className="h-3.5 w-3.5" /> }]} />
           {d.kind === "video" ? (
             <div>
