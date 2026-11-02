@@ -55,13 +55,13 @@
      "media_id": "4315cc9920b7424e88a8928f825f3339",
      "duration": 4.0,
      "effect": "zoom_in",
-     "caption": ""
+     "caption": "Midsommarstång i Dalarna, 1920-tal"
     },
     {
      "media_id": "fb16f44e89f648cd951566eb7679fe77",
      "duration": 4.0,
      "effect": "pan_left",
-     "caption": ""
+     "caption": "Fiskebåtar i hamnen vid Smögen – fotograferad en tidig sommarmorgon av en okänd fotograf, ur museets samlingar sedan 1954 och mycket annatXX"
     },
     {
      "media_id": "c69103612ee342a0a2f64e47e405802f",
@@ -90,7 +90,7 @@
   }
  ],
  "settings": {
-  "password_hash": "$2b$12$D5e8sLU7ex/ETflYO.WAHu7dKfdKxw6kGUo/uiASr.wY5Sg.IQw0G",
+  "password_hash": "$2b$12$SbY4Znv9GdTAkdHSKF9pquTtj7sJ3Tzt2JfE/SNqWyHv/gyEMaT.q",
   "wifi_ssid": "Minnesbanken",
   "wifi_password": "banken123",
   "idle_media_id": "c69103612ee342a0a2f64e47e405802f",

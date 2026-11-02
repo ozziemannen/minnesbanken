@@ -74,6 +74,7 @@ export default function ScheduleCard({ reloadStatus }) {
     if (exc.some((e) => !e.closed && (!ok(e.on) || !ok(e.off)))) return toast.error("Ogiltig specialtid – ange tid som HH:MM");
     try {
       const { data } = await api.put("/admin/schedule", sch);
+      setSch(data.schedule);
       toast.success(data.screen_off ? "Sparat – skärmen är släckt just nu" : "Öppettiderna sparades");
       reloadStatus();
     } catch (e) { toast.error(errMsg(e)); }

@@ -1,0 +1,37 @@
+{
+  "summary": "Iteration 4 tested slide captions, exception days and the stats Excel export, plus a regression run. Backend: 62 of 63 pytest tests pass with -n 0. The previous 47 tests all pass. The new file tests/test_captions_exceptions_export.py has 16 tests, and 15 pass. Captions: they persist on POST and PUT and appear in /player/state slides. An empty caption defaults to ''. 140 characters are accepted and 141 give 422. Exceptions: a closed exception for today gives screen_off=true even when the regular hours are open. Special hours 00:00-23:59 with days [] open the screen. Exceptions older than 30 days are pruned and the 30-day edge is kept. Duplicates are deduped (the last one wins) and the list is sorted. Bad formats return 422 (2026/01/01, an empty date, on 25:00, a note over 60 characters). The is_closed unit tests (holiday, special window, missing exceptions key) pass. Export: an invalid token gives 401 and a missing token 422. The .xlsx has the sheets Sammanfattning and Per dag, the exact headers, and totals and today values that match /admin/stats. Backup download still works. FAIL: a calendar-impossible date '2026-13-45' is accepted with 200 and stored. Frontend (Playwright): the editor has 3 slide-caption inputs with maxlength 140 that cap input, and saving persists them (API verified). Preview at desktop size shows player-caption-0 and -1 at the bottom, and the empty caption renders nothing. /player at 1280x720 shows the caption at 33px, white on a dark gradient with an orange bar, readable, and long captions wrap to 3 lines. Mobile 390px preview works, but the caption font is only about 9.3px. Viloläge tab: add a row (default date = today, Stängt, no time inputs) and save. The toast reads 'Sparat – skärmen är släckt just nu' and the player screen_off is true. Switching to Specialtider shows the time inputs, and saving 00:00-23:59 gives 'Öppettiderna sparades' with screen_off false. An empty time shows 'Ogiltig specialtid – ange tid som HH:MM' and an empty date shows 'Välj datum för alla undantagsdagar'. Remove works. The export-stats-button downloads taggstatistik-YYYYMMDD.xlsx (5.9KB) and the admin page stays open.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "PUT /api/admin/schedule", "issue": "ExceptionIn.date only checks the regex \\d{4}-\\d{2}-\\d{2}. '2026-13-45' or '2026-02-30' returns 200 and is stored. The spec says an invalid date gives 422. Fix: type `date: datetime.date` (pydantic) and serialize with isoformat, or add a field_validator using date.fromisoformat. The same model is used for restore."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "PreviewDialog on mobile 390px", "issues": ["The slide caption is about 9.3px because font-size 2.6cqw is applied to a stage about 356px wide. That is hard to read on a phone. Use font-size: max(12px, 2.6cqw) or clamp(), and the padding scales the same way."]},
+      {"screen": "ScheduleCard exceptions", "issues": ["The native date and time inputs follow the browser locale: '11/02/2026' and '10:00 AM' in a Swedish UI (lang='sv-SE' does not affect Chrome). This was noted already in iteration 3.", "After a successful save the client does not apply data.schedule from the response. Pruned or duplicate rows stay visible in the form until reload, and the row order does not match what was saved."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_captions_exceptions_export.py", "/app/backend/tests/test_stats_schedule.py", "/app/backend/tests/test_mediaspelare_api.py", "/app/backend/tests/test_backup_volume.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Reject calendar-invalid exception dates with 422 (pydantic date type or validator).",
+    "Set a minimum font size for .slide-caption so the mobile preview stays readable.",
+    "Optional: after saving, call setSch(data.schedule) in ScheduleCard to show the server's deduped, sorted and pruned list."
+  ],
+  "critical_code_review_comments": [
+    "ScheduleCard's todayIso() uses the browser date, not pi_time. Normally they match once the clock is synced, but using piTime's date would be safer.",
+    "A caption of only whitespace renders an empty gradient bar. Strip the caption on the backend (or trim in the editor).",
+    "Special hours that cross midnight (e.g. 20:00-02:00) are applied only on that date. After midnight, the next day's regular rules apply, so the overnight tail is lost. This is an edge case, but the UI allows it.",
+    "server.py is now about 900 lines, well over 700. Splitting it into modules (schedule, stats/export, backup, media) is still recommended.",
+    "Good: play_now now returns 409 when closed (iteration 3 issue fixed). openpyxl is pinned in requirements and imported lazily. The xlsx is built in a threadpool. The same download token (sub=download) serves both backup and export."
+  ],
+  "updated_files": ["/app/backend/tests/test_captions_exceptions_export.py"],
+  "success_rate": {"backend": "98% (62/63)", "frontend": "100% of the requested flows (design notes only)"},
+  "test_credentials": "Admin password: mediaspelare (/app/memory/test_credentials.md). DEVICE_TOKEN is read by the tests via dotenv.",
+  "seed_data_creation": "None persisted. TEST_caption, TEST_long140 and TEST_long playlists are created and removed by the fixture teardown. Seed playlist 'Skandinavisk sommar' now has captions on slides 1 and 2 (allowed by E1). Final state is verified: schedule {enabled:false, days 0-6, 09:00-17:00, exceptions:[]}, tags A1B2C3D4 and DB7FE876, status idle.",
+  "retest_needed": false,
+  "should_main_agent_self_test": true,
+  "context_for_next_testing_agent": "Run `cd /app/backend && python -m pytest tests/ -n 0` (takes about 30-90s). test_impossible_date_rejected is expected to fail until the date validation is fixed. The server date is 2026-11-02 (pi_time is UTC). Exception testids are exception-row/date/type-{i}-closed|special/on/off/note/remove-{i}, and toasts are found with [data-sonner-toast]. The export downloads via window.location; use page.expect_download. openpyxl is not available inside the browser_automation runtime, so parse the xlsx in pytest."
+}

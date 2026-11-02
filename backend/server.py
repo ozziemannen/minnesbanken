@@ -7,7 +7,7 @@ import re
 import shutil
 import time
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from pathlib import Path
 from typing import List, Literal, Optional
 
@@ -16,7 +16,7 @@ import jwt
 from dotenv import load_dotenv
 from fastapi import APIRouter, Depends, FastAPI, File, Header, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, RedirectResponse, Response, StreamingResponse
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 
@@ -773,6 +773,12 @@ class ExceptionIn(BaseModel):
     on: str = Field(default="09:00", pattern=HHMM)
     off: str = Field(default="17:00", pattern=HHMM)
     note: str = Field(default="", max_length=60)
+
+    @field_validator("date")
+    @classmethod
+    def real_date(cls, v):
+        date.fromisoformat(v)
+        return v
 
 
 class ScheduleIn(BaseModel):
