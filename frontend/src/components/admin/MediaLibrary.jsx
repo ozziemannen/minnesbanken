@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { UploadCloud, Trash2, Music, Film, Image as ImageIcon } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, formatSize, mediaSrc } from "@/lib/api";
@@ -71,7 +71,26 @@ function Preview({ m }) {
 
 const KIND_ICON = { image: ImageIcon, audio: Music, video: Film };
 
+function Loudness({ m, onRemeasure }) {
+  const st = m.loudness_status;
+  if (st === "done")
+    return <div className="font-mono text-[0.68rem] text-sky-400/80" data-testid={`media-loudness-${m.id}`}>{m.loudness} LUFS · förslag {m.suggested_level}%</div>;
+  const text = { pending: "Mäter ljudnivå…", none: "Inget ljud", failed: "Kunde inte mätas", unavailable: "Mätning ej tillgänglig" }[st] || "Ej mätt";
+  return (
+    <div className="flex items-center gap-2 text-[0.68rem] text-slate-500" data-testid={`media-loudness-${m.id}`}>
+      <span className={st === "pending" ? "animate-pulse" : ""}>{text}</span>
+      {st !== "pending" && <button onClick={onRemeasure} data-testid={`media-remeasure-${m.id}`} className="text-orange-400 hover:underline">Mät igen</button>}
+    </div>
+  );
+}
+
 export default function MediaLibrary({ media, reload }) {
+  const pending = media.some((m) => m.loudness_status === "pending");
+  useEffect(() => {
+    if (!pending) return;
+    const t = setInterval(() => reload().catch(() => {}), 3000);
+    return () => clearInterval(t);
+  }, [pending, reload]);
   const [filter, setFilter] = useState("all");
   const items = media.filter((m) => filter === "all" || m.kind === filter);
   const remove = async (m) => {
@@ -103,6 +122,7 @@ export default function MediaLibrary({ media, reload }) {
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm text-slate-200">{m.name}</div>
                   <div className="font-mono text-[0.68rem] text-slate-500">{formatSize(m.size)}{m.width ? ` · ${m.width}×${m.height}` : ""}</div>
+                  {m.kind !== "image" && <Loudness m={m} onRemeasure={() => api.post(`/admin/media/${m.id}/measure`).then(reload).catch((e) => toast.error(errMsg(e)))} />}
                 </div>
                 <Confirm title={`Radera "${m.name}"?`} text="Filen tas även bort från uppspelningar som använder den." onConfirm={() => remove(m)}>
                   <IconBtn testid={`media-delete-${m.id}`} title="Radera" danger><Trash2 className="h-4 w-4" /></IconBtn>

@@ -10,7 +10,26 @@ import PreviewDialog, { resolveDraft } from "@/components/admin/PreviewDialog";
 
 const EMPTY = { name: "", kind: "slideshow", audio_id: null, video_id: null, length_mode: "audio", transition_ms: 1200, volume: 100, slides: [] };
 
-function LevelField({ d, set }) {
+const autoLevel = (m) => (m?.suggested_level ? { volume: m.suggested_level } : {});
+
+function Suggestion({ source, v, set }) {
+  if (!source) return null;
+  const st = source.loudness_status;
+  if (st === "done")
+    return (
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-[#1E293D] bg-[#0B0F17] px-3 py-2 text-xs text-slate-400" data-testid="level-suggestion">
+        <span>Uppmätt <span className="font-mono text-slate-200">{source.loudness} LUFS</span> · förslag <span className="font-mono text-orange-400">{source.suggested_level}%</span></span>
+        {v !== source.suggested_level && (
+          <button type="button" onClick={() => set({ volume: source.suggested_level })} data-testid="apply-suggestion-button"
+            className="ml-auto h-8 rounded-full border border-orange-500/60 px-3 font-semibold text-orange-400 transition-colors hover:bg-orange-500 hover:text-white">Använd förslag</button>
+        )}
+      </div>
+    );
+  const text = { pending: "Mäter ljudnivån…", none: "Filen saknar ljud", failed: "Ljudnivån kunde inte mätas", unavailable: "Mätning ej tillgänglig" }[st];
+  return text ? <div className="mb-3 text-xs text-slate-500" data-testid="level-suggestion">{text}</div> : null;
+}
+
+function LevelField({ d, set, source }) {
   const v = d.volume ?? 100;
   return (
     <div data-testid="playlist-level">
@@ -18,6 +37,7 @@ function LevelField({ d, set }) {
         <label className="label-mono">Ljudnivå för den här uppspelningen</label>
         <span className="font-mono text-xs text-orange-400" data-testid="playlist-level-value">{v}%</span>
       </div>
+      <Suggestion source={source} v={v} set={set} />
       <Slider value={[v]} min={10} max={200} step={5} onValueChange={([x]) => set({ volume: x })} data-testid="playlist-level-slider" />
       <p className="mt-2 text-xs text-slate-500">100% = normal. Sänk starka spår och höj svaga så att alla låter lika starkt. Över 100% förstärks ljudet.</p>
     </div>
@@ -81,7 +101,7 @@ function SlideshowFields({ d, set, media, byId }) {
       <div className="grid gap-5 sm:grid-cols-2">
         <div>
           <label className="label-mono mb-2 block">Ljudfil</label>
-          <Select value={d.audio_id || "none"} onValueChange={(v) => set({ audio_id: v === "none" ? null : v })}>
+          <Select value={d.audio_id || "none"} onValueChange={(v) => set({ audio_id: v === "none" ? null : v, ...autoLevel(byId[v]) })}>
             <SelectTrigger className="h-11 bg-[#0B0F17]" data-testid="playlist-audio-select"><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value="none">Inget ljud</SelectItem>
@@ -173,14 +193,14 @@ export default function PlaylistEditor({ initial, media, volume, onClose, onSave
           {d.kind === "video" ? (
             <div>
               <label className="label-mono mb-2 block">Video</label>
-              <Select value={d.video_id || ""} onValueChange={(v) => set({ video_id: v })}>
+              <Select value={d.video_id || ""} onValueChange={(v) => set({ video_id: v, ...autoLevel(byId[v]) })}>
                 <SelectTrigger className="h-11 bg-[#0B0F17]" data-testid="playlist-video-select"><SelectValue placeholder="Välj videofil…" /></SelectTrigger>
                 <SelectContent>{videos.map((v) => <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>)}</SelectContent>
               </Select>
               {!videos.length && <p className="mt-2 text-xs text-slate-500">Ladda upp en video under fliken Media först.</p>}
             </div>
           ) : <SlideshowFields d={d} set={set} media={media} byId={byId} />}
-          <LevelField d={d} set={set} />
+          <LevelField d={d} set={set} source={d.kind === "video" ? byId[d.video_id] : byId[d.audio_id]} />
           <div className="flex flex-wrap justify-end gap-2 border-t border-[#1E293D] pt-5">
             <button onClick={() => setPreview(resolveDraft(d, media))} data-testid="playlist-preview-button"
               className="mr-auto flex h-11 items-center gap-2 rounded-full border border-[#2A364F] px-5 text-sm text-slate-200 transition-colors hover:border-orange-500 hover:text-orange-400">

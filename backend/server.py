@@ -193,9 +193,96 @@ async def upload_media(file: UploadFile = File(...), _=Depends(require_admin)):
             raise HTTPException(status_code=400, detail="Bilden kunde inte läsas")
     doc = {"id": mid, "filename": dest.name, "name": file.filename, "kind": kind, "size": dest.stat().st_size,
            "width": width, "height": height, "created_at": now_iso()}
+    if kind in ("audio", "video"):
+        doc["loudness_status"] = "pending"
     store.data["media"].append(doc)
     store.save()
+    if kind in ("audio", "video"):
+        loudness_queue.put_nowait(mid)
     return {**doc, "url": f"/api/media/{doc['filename']}"}
+
+
+# ---------- loudness measurement (EBU R128) ----------
+TARGET_LUFS = -16.0
+loudness_queue: asyncio.Queue = asyncio.Queue()
+
+
+def ffmpeg_bin() -> Optional[str]:
+    found = shutil.which("ffmpeg")
+    if found:
+        return found
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return None
+
+
+def suggested_level(lufs: float) -> int:
+    level = 100 * 10 ** ((TARGET_LUFS - lufs) / 20)
+    return int(max(10, min(200, round(level / 5) * 5)))
+
+
+async def measure(path: Path) -> tuple:
+    exe = ffmpeg_bin()
+    if not exe:
+        return "unavailable", None
+    proc = await asyncio.create_subprocess_exec(
+        exe, "-hide_banner", "-nostats", "-i", str(path), "-vn", "-af", "ebur128=framelog=quiet", "-f", "null", "-",
+        stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
+    try:
+        _, err = await asyncio.wait_for(proc.communicate(), timeout=600)
+    except asyncio.TimeoutError:
+        proc.kill()
+        return "failed", None
+    found = re.findall(r"I:\s+(-?[\d.]+) LUFS", err.decode(errors="ignore"))
+    if not found:
+        return ("none" if b"does not contain any stream" in err or b"matches no streams" in err else "failed"), None
+    lufs = float(found[-1])
+    return ("none", None) if lufs <= -69 else ("done", lufs)
+
+
+async def loudness_worker():
+    while True:
+        mid = await loudness_queue.get()
+        m = store.find("media", "id", mid)
+        if not m:
+            continue
+        try:
+            status, lufs = await measure(MEDIA_DIR / m["filename"])
+        except Exception as e:
+            logger.warning("Ljudmätning misslyckades för %s: %s", m["name"], e)
+            status, lufs = "failed", None
+        m = store.find("media", "id", mid)
+        if not m:
+            continue
+        m["loudness_status"] = status
+        m["loudness"] = round(lufs, 1) if lufs is not None else None
+        m["suggested_level"] = suggested_level(lufs) if lufs is not None else None
+        store.save()
+
+
+@api.post("/admin/media/{media_id}/measure")
+async def remeasure(media_id: str, _=Depends(require_admin)):
+    m = store.find("media", "id", media_id)
+    if not m or m["kind"] not in ("audio", "video"):
+        raise HTTPException(status_code=404, detail="Hittades inte")
+    m["loudness_status"] = "pending"
+    store.save()
+    loudness_queue.put_nowait(media_id)
+    return {"ok": True}
+
+
+@api.post("/admin/playlists/auto-level")
+async def auto_level(_=Depends(require_admin)):
+    changed = 0
+    for p in store.data["playlists"]:
+        src = store.find("media", "id", p.get("video_id") if p["kind"] == "video" else p.get("audio_id"))
+        if src and src.get("suggested_level") and p.get("volume", 100) != src["suggested_level"]:
+            p["volume"] = src["suggested_level"]
+            changed += 1
+    store.save()
+    return {"changed": changed}
 
 
 @api.delete("/admin/media/{media_id}")
@@ -487,7 +574,8 @@ def clean_backup(meta: dict) -> dict:
         kind = KIND_BY_EXT.get(Path(m["filename"]).suffix.lower())
         if kind and isinstance(m.get("id"), str):
             media.append({"id": m["id"], "filename": m["filename"], "name": str(m.get("name") or m["filename"]), "kind": kind,
-                          "size": m.get("size"), "width": m.get("width"), "height": m.get("height"), "created_at": m.get("created_at")})
+                          "size": m.get("size"), "width": m.get("width"), "height": m.get("height"), "created_at": m.get("created_at"),
+                          **({"loudness_status": "pending"} if kind in ("audio", "video") else {})})
     kinds = {m["id"]: m["kind"] for m in media}
     playlists = []
     for p in meta["playlists"]:
@@ -556,6 +644,9 @@ async def restore(file: UploadFile = File(...), _=Depends(require_admin)):
     store.data.update(media=meta["media"], playlists=meta["playlists"], tags=meta["tags"], stats=meta["stats"])
     settings.update(idle_media_id=meta["idle_media_id"], volume=meta["volume"], schedule=meta["schedule"])
     store.save()
+    for m in meta["media"]:
+        if m.get("loudness_status") == "pending":
+            loudness_queue.put_nowait(m["id"])
     return {"media": len(meta["media"]), "playlists": len(meta["playlists"]), "tags": len(meta["tags"])}
 
 
@@ -841,6 +932,10 @@ async def schedule_loop():
             apply_schedule()
             await asyncio.sleep(15)
     asyncio.create_task(loop())
+    asyncio.create_task(loudness_worker())
+    for m in store.data["media"]:
+        if m["kind"] in ("audio", "video") and m.get("loudness_status") in (None, "pending"):
+            loudness_queue.put_nowait(m["id"])
 
 
 @api.put("/admin/schedule")

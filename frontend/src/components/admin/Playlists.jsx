@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Plus, Pencil, Trash2, Play, Film, Images, Music, Eye } from "lucide-react";
+import { Plus, Pencil, Trash2, Play, Film, Images, Music, Eye, AudioLines } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, mediaSrc } from "@/lib/api";
 import PlaylistEditor from "@/components/admin/PlaylistEditor";
@@ -15,6 +15,10 @@ export default function Playlists({ playlists, media, tags, reload, reloadStatus
     try { await api.delete(`/admin/playlists/${p.id}`); toast.success("Uppspelningen raderades"); reload(); }
     catch (e) { toast.error(errMsg(e)); }
   };
+  const autoLevelAll = async () => {
+    try { const { data } = await api.post("/admin/playlists/auto-level"); toast.success(data.changed ? `${data.changed} uppspelningar justerades` : "Alla nivåer stämmer redan"); reload(); }
+    catch (e) { toast.error(errMsg(e)); }
+  };
   const play = async (p) => {
     try { await api.post(`/admin/playlists/${p.id}/play`); toast.success(`Spelar "${p.name}"`); reloadStatus(); }
     catch (e) { toast.error(errMsg(e)); }
@@ -27,6 +31,14 @@ export default function Playlists({ playlists, media, tags, reload, reloadStatus
           <h1 className="text-2xl font-bold tracking-tight text-slate-100 sm:text-3xl">Uppspelningar</h1>
           <p className="mt-2 text-sm text-slate-400">Bildspel med ljud och Ken Burns-effekter, eller en videofil.</p>
         </div>
+        {playlists.length > 0 && (
+          <Confirm title="Utjämna ljudnivån för alla?" text="Varje uppspelning får den föreslagna nivån utifrån sin uppmätta ljudfil eller video." confirmLabel="Utjämna" onConfirm={autoLevelAll}>
+            <button data-testid="auto-level-all-button"
+              className="flex h-11 items-center gap-2 rounded-full border border-[#2A364F] px-4 text-sm text-slate-200 transition-colors hover:border-orange-500 hover:text-orange-400">
+              <AudioLines className="h-4 w-4" /> Utjämna ljudnivåer
+            </button>
+          </Confirm>
+        )}
         <button onClick={() => setEditing({})} data-testid="new-playlist-button"
           className="flex h-11 items-center gap-2 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-600">
           <Plus className="h-4 w-4" /> Ny uppspelning

@@ -21,7 +21,7 @@ AP_CON=mediaspelare-ap
 echo "==> Paket"
 apt-get update
 apt-get install -y python3-venv python3-pip python3-rpi.gpio python3-spidev python3-bcrypt python3-pil python3-jwt \
-  cage wlr-randr curl dnsmasq-base network-manager alsa-utils fonts-dejavu-core
+  cage wlr-randr curl dnsmasq-base network-manager alsa-utils fonts-dejavu-core ffmpeg
 apt-get install -y chromium-browser || apt-get install -y chromium
 
 echo "==> SPI, wifi-land, grafiskt läge"
