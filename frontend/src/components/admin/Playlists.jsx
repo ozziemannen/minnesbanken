@@ -54,7 +54,7 @@ export default function Playlists({ playlists, media, tags, reload, reloadStatus
                       <div className="flex items-center gap-1 truncate"><Music className="h-3 w-3" />{byId[p.audio_id]?.name || "Inget ljud"}</div>
                     </>
                   )}
-                  <div className="text-sky-400/80">{linked.length ? `${linked.length} tagg${linked.length > 1 ? "ar" : ""} kopplade` : "Ingen tagg kopplad"}</div>
+                  <div className="text-sky-400/80">{linked.length ? `${linked.length} tagg${linked.length > 1 ? "ar" : ""} kopplade` : "Ingen tagg kopplad"}{(p.volume ?? 100) !== 100 && <span className="text-slate-400" data-testid={`playlist-level-${p.id}`}> · ljudnivå {p.volume}%</span>}</div>
                 </div>
                 <div className="mt-auto flex gap-1 pt-3">
                   <IconBtn onClick={() => setPreview(resolveDraft(p, media))} testid={`playlist-preview-${p.id}`} title="Förhandsvisa i mobilen"><Eye className="h-4 w-4" /></IconBtn>

@@ -8,7 +8,21 @@ import { api, errMsg, mediaSrc, EFFECTS } from "@/lib/api";
 import MediaPicker from "@/components/admin/MediaPicker";
 import PreviewDialog, { resolveDraft } from "@/components/admin/PreviewDialog";
 
-const EMPTY = { name: "", kind: "slideshow", audio_id: null, video_id: null, length_mode: "audio", transition_ms: 1200, slides: [] };
+const EMPTY = { name: "", kind: "slideshow", audio_id: null, video_id: null, length_mode: "audio", transition_ms: 1200, volume: 100, slides: [] };
+
+function LevelField({ d, set }) {
+  const v = d.volume ?? 100;
+  return (
+    <div data-testid="playlist-level">
+      <div className="mb-3 flex items-center justify-between">
+        <label className="label-mono">Ljudnivå för den här uppspelningen</label>
+        <span className="font-mono text-xs text-orange-400" data-testid="playlist-level-value">{v}%</span>
+      </div>
+      <Slider value={[v]} min={10} max={200} step={5} onValueChange={([x]) => set({ volume: x })} data-testid="playlist-level-slider" />
+      <p className="mt-2 text-xs text-slate-500">100% = normal. Sänk starka spår och höj svaga så att alla låter lika starkt. Över 100% förstärks ljudet.</p>
+    </div>
+  );
+}
 const field = "h-11 w-full rounded-md border border-[#2A364F] bg-[#0B0F17] px-3 text-sm text-slate-100 outline-none transition-colors focus:border-orange-500";
 
 function Segmented({ value, onChange, options, testid }) {
@@ -136,7 +150,7 @@ export default function PlaylistEditor({ initial, media, volume, onClose, onSave
     setBusy(true);
     const slides = d.slides.map((s) => ({ ...s, duration: Math.max(0.5, Number(s.duration) || 0.5) }));
     const body = { name: d.name.trim(), kind: d.kind, audio_id: d.audio_id, video_id: d.video_id,
-      length_mode: d.audio_id ? d.length_mode : "images", transition_ms: d.transition_ms, slides };
+      length_mode: d.audio_id ? d.length_mode : "images", transition_ms: d.transition_ms, volume: d.volume ?? 100, slides };
     try {
       if (initial.id) await api.put(`/admin/playlists/${initial.id}`, body);
       else await api.post("/admin/playlists", body);
@@ -166,6 +180,7 @@ export default function PlaylistEditor({ initial, media, volume, onClose, onSave
               {!videos.length && <p className="mt-2 text-xs text-slate-500">Ladda upp en video under fliken Media först.</p>}
             </div>
           ) : <SlideshowFields d={d} set={set} media={media} byId={byId} />}
+          <LevelField d={d} set={set} />
           <div className="flex flex-wrap justify-end gap-2 border-t border-[#1E293D] pt-5">
             <button onClick={() => setPreview(resolveDraft(d, media))} data-testid="playlist-preview-button"
               className="mr-auto flex h-11 items-center gap-2 rounded-full border border-[#2A364F] px-5 text-sm text-slate-200 transition-colors hover:border-orange-500 hover:text-orange-400">

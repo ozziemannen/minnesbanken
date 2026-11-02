@@ -14,9 +14,9 @@ function IdleView({ idle }) {
   return <img data-testid="player-idle-image" alt="" className="absolute inset-0 w-full h-full object-cover" src={src} />;
 }
 
-function VideoView({ url, onEnded, onBlocked, volume, fading }) {
+function VideoView({ url, onEnded, onBlocked, volume, fading, level }) {
   const ref = useRef(null);
-  useVolume(ref, volume, fading);
+  useVolume(ref, volume, fading, level);
   useEffect(() => {
     ref.current?.play().catch(() => onBlocked(() => ref.current?.play()));
   }, [url, onBlocked]);
@@ -95,7 +95,7 @@ export default function Player() {
         <div key={shown.session} className="absolute inset-0 bg-black" data-testid="player-playback" data-fading={fading ? "true" : "false"}
           style={{ opacity: fading ? 0 : 1, transition: `opacity ${FADE_MS}ms ease-in-out` }}>
           {pl.kind === "video" ? (
-            pl.video_url ? <VideoView url={pl.video_url} onEnded={onEnded} onBlocked={onBlocked} volume={volume} fading={fading} /> : <EndNow onEnded={onEnded} />
+            pl.video_url ? <VideoView url={pl.video_url} onEnded={onEnded} onBlocked={onBlocked} volume={volume} fading={fading} level={pl.volume} /> : <EndNow onEnded={onEnded} />
           ) : (
             <Slideshow playlist={pl} onEnded={onEnded} onBlocked={onBlocked} volume={volume} fading={fading} />
           )}

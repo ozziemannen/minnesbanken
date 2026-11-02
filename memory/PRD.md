@@ -12,6 +12,7 @@ FastAPI (backend/server.py) with JSON-file store + local media dir (offline, no 
 - Fade-out (1.2s, picture + audio) to idle; volume slider (Overview); backup download (streamed zip) + validated atomic restore (Settings)
 - Tag statistics (per day 14d + total, reset), phone preview of playlists/drafts, opening-hours schedule (screen off via backlight + black overlay, tags ignored, play blocked), automatic Pi clock sync from admin phone
 - Slide captions, exception days (closed/special hours), Excel export of tag stats (openpyxl)
+- Per-playlist sound level 10–200% (Web Audio gain above 100%), multiplied with master volume
 ## Backlog
 - P1: logo on idle screen
 - P2: schedule, backup/restore export

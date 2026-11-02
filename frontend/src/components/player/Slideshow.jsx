@@ -12,7 +12,7 @@ export default function Slideshow({ playlist, onEnded, onBlocked, volume, fading
   const fade = playlist.transition_ms ?? 1200;
   const [step, setStep] = useState(0);
   const audioRef = useRef(null);
-  useVolume(audioRef, volume, fading);
+  useVolume(audioRef, volume, fading, playlist.volume);
 
   const effects = useMemo(
     () => Array.from({ length: 4096 }, (_, i) => {

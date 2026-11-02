@@ -1,8 +1,18 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { RotateCcw, Play } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import Slideshow from "@/components/player/Slideshow";
+import useVolume from "@/components/player/useVolume";
 import { mediaSrc } from "@/lib/api";
+
+function PreviewVideo({ playlist, volume, onEnded, onError }) {
+  const ref = useRef(null);
+  useVolume(ref, volume, false, playlist.volume);
+  return (
+    <video ref={ref} src={mediaSrc(playlist.video_url)} autoPlay controls playsInline onEnded={onEnded} onError={onError}
+      className="absolute inset-0 h-full w-full object-contain" data-testid="preview-video" />
+  );
+}
 
 export function resolveDraft(d, media) {
   const byId = Object.fromEntries(media.map((m) => [m.id, m]));
@@ -37,8 +47,7 @@ export default function PreviewDialog({ playlist, volume, onClose }) {
             <div className="grid h-full place-items-center text-sm text-slate-500">Inget att visa ännu</div>
           ) : playlist.kind === "video" ? (
             failed ? <div className="grid h-full place-items-center px-6 text-center text-sm text-red-300" data-testid="preview-video-error">Videon kunde inte spelas upp – prova att konvertera den till H.264 MP4.</div>
-            : <video key={run} src={mediaSrc(playlist.video_url)} autoPlay controls playsInline onEnded={onEnded} onError={() => setFailed(true)}
-              className="absolute inset-0 h-full w-full object-contain" data-testid="preview-video" />
+            : <PreviewVideo key={run} playlist={playlist} volume={volume} onEnded={onEnded} onError={() => setFailed(true)} />
           ) : !ended && (
             <Slideshow key={run} playlist={playlist} onEnded={onEnded} onBlocked={onBlocked} volume={volume} fading={false} />
           )}

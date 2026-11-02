@@ -267,6 +267,7 @@ class PlaylistIn(BaseModel):
     video_id: Optional[str] = None
     length_mode: Literal["audio", "images"] = "audio"
     transition_ms: int = Field(default=1200, ge=0, le=5000)
+    volume: int = Field(default=100, ge=10, le=200)
     slides: List[Slide] = []
 
 
