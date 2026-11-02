@@ -18,9 +18,17 @@ AP_CON=mediaspelare-ap
 [ ${#WIFI_PASS} -ge 8 ] || { echo "WIFI_PASS måste vara minst 8 tecken"; exit 1; }
 [ -f "$SRC/pi/www/index.html" ] || { echo "Saknar $SRC/pi/www (förbyggd admin-sida)"; exit 1; }
 
+MODEL=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null || echo "okänd")
+echo "==> Hittade: $MODEL"
+case "$MODEL" in
+  *"Raspberry Pi 5"*|*"Compute Module 5"*) GPIO_PKG=python3-rpi-lgpio; IS_PI5=1 ;;
+  *) GPIO_PKG=python3-rpi.gpio; IS_PI5=0 ;;
+esac
+
 echo "==> Paket"
 apt-get update
-apt-get install -y python3-venv python3-pip python3-rpi.gpio python3-spidev python3-bcrypt python3-pil python3-jwt \
+if [ "$IS_PI5" = 1 ]; then apt-get remove -y python3-rpi.gpio >/dev/null 2>&1 || true; fi
+apt-get install -y python3-venv python3-pip "$GPIO_PKG" python3-spidev python3-bcrypt python3-pil python3-jwt \
   cage wlr-randr curl dnsmasq-base network-manager alsa-utils fonts-dejavu-core ffmpeg
 apt-get install -y chromium-browser || apt-get install -y chromium
 
@@ -57,7 +65,10 @@ chmod 600 "$DEST/backend/.env"
 
 echo "==> Python-miljö"
 sudo -u "$APP_USER" python3 -m venv --system-site-packages "$DEST/venv"
-sudo -u "$APP_USER" "$DEST/venv/bin/pip" install --upgrade "fastapi>=0.110" "uvicorn>=0.29" python-multipart python-dotenv mfrc522 openpyxl
+sudo -u "$APP_USER" "$DEST/venv/bin/pip" install --upgrade "fastapi>=0.110" "uvicorn>=0.29" python-multipart python-dotenv openpyxl
+# mfrc522 utan beroenden: GPIO och SPI kommer från apt (rpi-lgpio på Pi 5, RPi.GPIO på Pi 3/4)
+sudo -u "$APP_USER" "$DEST/venv/bin/pip" install --upgrade --no-deps mfrc522
+sudo -u "$APP_USER" "$DEST/venv/bin/python" -c "import RPi.GPIO, spidev, mfrc522" || { echo "RFID-biblioteken kunde inte laddas"; exit 1; }
 
 echo "==> Accesspunkt + captive portal"
 nmcli con delete "$AP_CON" >/dev/null 2>&1 || true
@@ -140,5 +151,8 @@ systemctl enable mediaspelare.service mediaspelare-rfid.service mediaspelare-kio
 
 echo
 echo "Klart! Starta om med:  sudo reboot"
+if [ "$IS_PI5" = 1 ]; then
+  echo "OBS Pi 5: saknar 3,5 mm-uttag – välj ljud via HDMI eller USB-ljudkort i 'sudo raspi-config' (System Options → Audio)."
+fi
 echo "Anslut sedan till wifi '$SSID' (lösenord: $WIFI_PASS) – admin-sidan öppnas automatiskt,"
 echo "annars gå till http://$AP_IP/admin  (admin-lösenord: $ADMIN_PASS)"

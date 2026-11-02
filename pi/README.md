@@ -1,13 +1,28 @@
-# Mediaspelare för Raspberry Pi 3
+# Mediaspelare för Raspberry Pi 3, 4 och 5
 
 RFID-styrd uppspelning av bildspel (med ljud och Ken Burns-effekter) eller video på
 Raspberry Pi Touch Display (1280×720). Pi:n skapar ett eget wifi med captive portal till admin-sidan.
 
 ## Det här behövs
-- Raspberry Pi 3 med **Raspberry Pi OS Bookworm Lite** (32- eller 64-bit)
+- Raspberry Pi 3, 4 eller 5 med **Raspberry Pi OS Bookworm Lite** (32- eller 64-bit; Pi 5 kräver 64-bit)
 - Raspberry Pi Touch Display (DSI)
 - RC522 RFID-läsare (SPI) + taggar
-- Högtalare i 3,5 mm-uttaget (eller HDMI)
+- Högtalare i 3,5 mm-uttaget (Pi 3/4), via HDMI eller USB-ljudkort (Pi 5)
+
+Installationsskriptet känner själv av vilken modell det är och installerar rätt delar.
+
+## Raspberry Pi 4 och 5
+| | Pi 3 | Pi 4 | Pi 5 |
+|---|---|---|---|
+| Installation | samma skript | samma skript | samma skript (väljer `rpi-lgpio` för RFID automatiskt) |
+| RC522-koppling | pinnarna nedan | samma | samma |
+| Ljud | 3,5 mm / HDMI | 3,5 mm / HDMI | **inget 3,5 mm** – HDMI, USB-ljudkort eller I2S-DAC |
+| Skärmkabel | standard | standard | **smal 22-pinnars DSI-kabel** (följer med Touch Display 2) |
+| Video | H.264 hårdvara, 720p rekommenderas | H.264 hårdvara, 1080p ok | H.264 via CPU, 1080p ok |
+| Nätaggregat | 2,5 A | 3 A USB-C | 27 W USB-C (officiellt) |
+
+Säkerhetskopior fungerar mellan alla modeller – byt Pi genom att ladda ner en kopia på den gamla,
+installera på den nya och återställa under **Inställningar → Säkerhetskopia**.
 
 ## Koppling RC522 → Pi (fysiska pinnar)
 | RC522 | Pi-pinne |
@@ -52,9 +67,10 @@ Under **Viloläge → Öppettider** väljer du dagar och tider då skärmen ska 
 släcks skärmens bakgrundsbelysning, pågående uppspelning stoppas och taggar ignoreras (inlärning av nya
 taggar fungerar fortfarande).
 
-Pi 3 saknar batteriklocka och har inget internet. Varje gång du öppnar admin-sidan ställs därför Pi:ns
-klocka efter mobilens tid. Efter ett strömavbrott kan klockan gå fel tills någon öppnat admin-sidan –
-vill du slippa det, montera en RTC-modul (t.ex. DS3231).
+Pi:n har inget internet. Varje gång du öppnar admin-sidan ställs därför Pi:ns klocka efter mobilens
+tid. Pi 3 och 4 saknar batteriklocka, så efter ett strömavbrott kan klockan gå fel tills någon öppnat
+admin-sidan – vill du slippa det, montera en RTC-modul (t.ex. DS3231). Pi 5 har en inbyggd klocka:
+anslut det officiella RTC-batteriet så håller den tiden även utan ström.
 
 ## Skärmrotation
 Touch Display 2 är stående (720×1280) från fabrik. Installationen roterar till liggande med
@@ -64,7 +80,7 @@ Touch Display 2 är stående (720×1280) från fabrik. Installationen roterar ti
 ## Ljud
 Välj utgång med `sudo raspi-config` → System Options → Audio, och volym med `alsamixer`.
 
-## Tips för Pi 3
+## Prestandatips
 - Video: H.264 MP4 i 720p ger jämnast uppspelning.
 - Bilder: JPG fungerar bäst. Ken Burns körs med GPU-accelererade CSS-transformer.
 
