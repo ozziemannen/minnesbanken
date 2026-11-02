@@ -47,6 +47,8 @@ cp "$SRC/backend/server.py" "$SRC/backend/localdisk.py" "$DEST/backend/"
 cp "$SRC/pi/rfid_reader.py" "$SRC/pi/kiosk.sh" "$DEST/"
 chmod +x "$DEST/kiosk.sh"
 rm -rf "$DEST/www" && cp -r "$SRC/pi/www" "$DEST/www"
+# Ta bort Windows-radslut (CRLF) om filerna passerat en Windows-dator
+sed -i 's/\r$//' "$DEST/kiosk.sh" "$DEST/rfid_reader.py" "$DEST/backend/server.py" "$DEST/backend/localdisk.py"
 echo "ROTATE=$ROTATE" > "$DEST/kiosk.conf"
 
 if [ ! -f "$DEST/backend/.env" ]; then

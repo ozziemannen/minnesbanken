@@ -47,6 +47,10 @@ installera på den nya och återställa under **Inställningar → Säkerhetskop
    ```
    Valfritt: `COUNTRY=SE` (wifi-land), `ROTATE=90|180|270|normal` (skärmrotation, se nedan).
 
+> Får du felet `env: 'bash\r': No such file or directory` har filerna fått Windows-radslut på vägen
+> (t.ex. via en Windows-dator eller Git med autocrlf). Rätta det på Pi:n med
+> `sed -i 's/\r$//' pi/*.sh` och kör installationen igen.
+
 > Obs: Pi:ns wifi används som accesspunkt. Installera via ethernet eller gör installationen
 > innan du behöver wifi – efter omstart ersätts eventuellt tidigare wifi-anslutning av accesspunkten.
 
