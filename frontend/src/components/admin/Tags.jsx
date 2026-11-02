@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Plus, Trash2, Radio } from "lucide-react";
+import { Plus, Trash2, Radio, FileSpreadsheet } from "lucide-react";
 import { toast } from "sonner";
-import { api, errMsg } from "@/lib/api";
+import { api, BASE, errMsg } from "@/lib/api";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import Confirm from "@/components/admin/Confirm";
 import { IconBtn } from "@/components/admin/Playlists";
@@ -31,6 +31,12 @@ export default function Tags({ tags, playlists, reload }) {
     const t = setInterval(loadStats, 5000);
     return () => clearInterval(t);
   }, [loadStats, tags]);
+  const exportXlsx = async () => {
+    try {
+      const { data } = await api.post("/admin/backup/token");
+      window.location.href = `${BASE}/api/admin/stats/export?t=${encodeURIComponent(data.token)}`;
+    } catch (e) { toast.error(errMsg(e)); }
+  };
   const resetStats = async () => {
     try { await api.delete("/admin/stats"); toast.success("Statistiken nollställdes"); loadStats(); } catch (e) { toast.error(errMsg(e)); }
   };
@@ -49,6 +55,12 @@ export default function Tags({ tags, playlists, reload }) {
           <h1 className="text-2xl font-bold tracking-tight text-slate-100 sm:text-3xl">RFID-taggar</h1>
           <p className="mt-2 text-sm text-slate-400">Varje tagg startar en uppspelning. Samma tagg igen under uppspelning gör ingenting.</p>
         </div>
+        {tags.length > 0 && (
+          <button onClick={exportXlsx} data-testid="export-stats-button"
+            className="flex h-11 items-center gap-2 rounded-full border border-[#2A364F] px-4 text-sm text-slate-200 transition-colors hover:border-orange-500 hover:text-orange-400">
+            <FileSpreadsheet className="h-4 w-4" /> Exportera till Excel
+          </button>
+        )}
         {tags.length > 0 && (
           <Confirm title="Nollställ statistiken?" text="Alla räknare för alla taggar sätts till noll." confirmLabel="Nollställ" onConfirm={resetStats}>
             <button data-testid="reset-stats-button" className="h-11 rounded-full px-4 text-xs text-slate-400 transition-colors hover:text-slate-100">Nollställ statistik</button>

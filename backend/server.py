@@ -1,4 +1,5 @@
 import asyncio
+import io
 import json
 import logging
 import os
@@ -256,6 +257,7 @@ class Slide(BaseModel):
     media_id: str
     duration: float = Field(default=6, ge=0.5, le=600)
     effect: str = "random"
+    caption: str = Field(default="", max_length=140)
 
 
 class PlaylistIn(BaseModel):
@@ -456,16 +458,20 @@ async def set_volume(body: VolumeIn, _=Depends(require_admin)):
 @api.post("/admin/backup/token")
 async def backup_token(_=Depends(require_admin)):
     exp = datetime.now(timezone.utc) + timedelta(minutes=2)
-    return {"token": jwt.encode({"sub": "backup", "exp": exp}, JWT_SECRET, algorithm="HS256")}
+    return {"token": jwt.encode({"sub": "download", "exp": exp}, JWT_SECRET, algorithm="HS256")}
+
+
+def check_download_token(t: str):
+    try:
+        if jwt.decode(t, JWT_SECRET, algorithms=["HS256"]).get("sub") != "download":
+            raise jwt.PyJWTError()
+    except jwt.PyJWTError:
+        raise HTTPException(status_code=401, detail="Länken har gått ut")
 
 
 @api.get("/admin/backup")
 async def backup_download(t: str):
-    try:
-        if jwt.decode(t, JWT_SECRET, algorithms=["HS256"]).get("sub") != "backup":
-            raise jwt.PyJWTError()
-    except jwt.PyJWTError:
-        raise HTTPException(status_code=401, detail="Länken har gått ut")
+    check_download_token(t)
     meta = {"version": 1, "created_at": now_iso(), "media": store.data["media"], "playlists": store.data["playlists"],
             "tags": store.data["tags"], "stats": store.data["stats"],
             "settings": {"idle_media_id": settings.get("idle_media_id"), "volume": settings["volume"], "schedule": settings["schedule"]}}
@@ -700,8 +706,73 @@ async def reset_stats(_=Depends(require_admin)):
     return {"ok": True}
 
 
+def build_stats_xlsx() -> bytes:
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill
+
+    today = datetime.now().astimezone().date()
+    stats = store.data["stats"]
+    tags = {t["uid"]: t for t in store.data["tags"]}
+    names = {p["id"]: p["name"] for p in store.data["playlists"]}
+    uids = sorted(set(stats) | set(tags), key=lambda u: tags.get(u, {}).get("name", u).lower())
+
+    def label(uid):
+        return tags[uid]["name"] if uid in tags else f"(raderad) {uid}"
+
+    def span(st, n):
+        return sum(c for d, c in st["days"].items() if d > (today - timedelta(days=n)).isoformat())
+
+    head_font = Font(bold=True, color="FFFFFF")
+    head_fill = PatternFill("solid", fgColor="C94A18")
+    wb = Workbook()
+    ws = wb.active
+    ws.title = "Sammanfattning"
+    ws.append(["Tagg", "Tagg-ID", "Uppspelning", "Idag", "Senaste 7 dagar", "Senaste 30 dagar", "Totalt"])
+    for uid in uids:
+        st = stats.get(uid, {"total": 0, "days": {}})
+        ws.append([label(uid), uid, names.get(tags.get(uid, {}).get("playlist_id"), ""), st["days"].get(today.isoformat(), 0),
+                   span(st, 7), span(st, 30), st["total"]])
+    ws.append([])
+    ws.append([f"Exporterad {datetime.now().astimezone().strftime('%Y-%m-%d %H:%M')} · dagsdata sparas i 120 dagar"])
+
+    days_ws = wb.create_sheet("Per dag")
+    days = sorted({d for st in stats.values() for d in st["days"]}, reverse=True)
+    days_ws.append(["Datum"] + [label(u) for u in uids] + ["Alla taggar"])
+    for d in days:
+        row = [stats.get(u, {"days": {}})["days"].get(d, 0) for u in uids]
+        days_ws.append([d] + row + [sum(row)])
+
+    for sheet in (ws, days_ws):
+        for cell in sheet[1]:
+            cell.font, cell.fill = head_font, head_fill
+        sheet.freeze_panes = "A2"
+        for col in sheet.columns:
+            width = max(len(str(c.value or "")) for c in col[:200])
+            sheet.column_dimensions[col[0].column_letter].width = min(40, max(10, width + 2))
+    buf = io.BytesIO()
+    wb.save(buf)
+    return buf.getvalue()
+
+
+@api.get("/admin/stats/export")
+async def export_stats(t: str):
+    check_download_token(t)
+    data = await run_in_threadpool(build_stats_xlsx)
+    name = f"taggstatistik-{datetime.now().strftime('%Y%m%d')}.xlsx"
+    return Response(data, media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    headers={"Content-Disposition": f'attachment; filename="{name}"'})
+
+
 # ---------- opening hours / screen schedule ----------
 HHMM = r"^([01]\d|2[0-3]):[0-5]\d$"
+
+
+class ExceptionIn(BaseModel):
+    date: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    closed: bool = True
+    on: str = Field(default="09:00", pattern=HHMM)
+    off: str = Field(default="17:00", pattern=HHMM)
+    note: str = Field(default="", max_length=60)
 
 
 class ScheduleIn(BaseModel):
@@ -709,6 +780,7 @@ class ScheduleIn(BaseModel):
     days: List[int] = Field(default_factory=lambda: [0, 1, 2, 3, 4, 5, 6])
     on: str = Field(default="09:00", pattern=HHMM)
     off: str = Field(default="17:00", pattern=HHMM)
+    exceptions: List[ExceptionIn] = []
 
 
 def is_closed(now: Optional[datetime] = None) -> bool:
@@ -717,6 +789,12 @@ def is_closed(now: Optional[datetime] = None) -> bool:
         return False
     now = now or datetime.now().astimezone()
     t = now.strftime("%H:%M")
+    special = next((e for e in sch.get("exceptions", []) if e["date"] == now.date().isoformat()), None)
+    if special:
+        if special["closed"]:
+            return True
+        a, b = special["on"], special["off"]
+        return not (a <= t < b if a < b else (t >= a or t < b))
     on, off = sch["on"], sch["off"]
     if on == off:
         return False
@@ -762,6 +840,8 @@ async def schedule_loop():
 async def set_schedule(body: ScheduleIn, _=Depends(require_admin)):
     doc = body.model_dump()
     doc["days"] = sorted({d for d in doc["days"] if 0 <= d <= 6})
+    cutoff = (datetime.now().astimezone().date() - timedelta(days=30)).isoformat()
+    doc["exceptions"] = sorted({e["date"]: e for e in doc["exceptions"] if e["date"] >= cutoff}.values(), key=lambda e: e["date"])
     settings["schedule"] = doc
     store.save()
     apply_schedule()

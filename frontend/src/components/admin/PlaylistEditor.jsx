@@ -45,6 +45,9 @@ function SlideRow({ slide, index, total, media, onChange, onMove, onRemove }) {
         <MiniBtn disabled={index === total - 1} onClick={() => onMove(1)} testid={`slide-down-${index}`}><ArrowDown className="h-4 w-4" /></MiniBtn>
         <MiniBtn onClick={onRemove} testid={`slide-remove-${index}`}><X className="h-4 w-4" /></MiniBtn>
       </div>
+      <input value={slide.caption || ""} maxLength={140} placeholder="Bildtext (valfri) – visas nedtill på skärmen" data-testid={`slide-caption-${index}`}
+        onChange={(e) => onChange({ caption: e.target.value })}
+        className="h-10 w-full basis-full rounded-md border border-[#2A364F] bg-[#151D2A] px-3 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-orange-500" />
     </div>
   );
 }
@@ -114,7 +117,7 @@ function SlideshowFields({ d, set, media, byId }) {
         </div>
       </div>
       <MediaPicker open={picking} onClose={() => setPicking(false)} media={media} kind="image" multiple title="Välj bilder"
-        onPick={(ids) => set({ slides: [...d.slides, ...ids.map((id) => ({ media_id: id, duration: 6, effect: "random" }))] })} />
+        onPick={(ids) => set({ slides: [...d.slides, ...ids.map((id) => ({ media_id: id, duration: 6, effect: "random", caption: "" }))] })} />
     </>
   );
 }

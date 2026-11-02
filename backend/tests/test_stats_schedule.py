@@ -216,14 +216,14 @@ class TestBackupStatsSchedule:
         t = s.post(f"{API}/admin/backup/token").json()["token"]
         blob = requests.get(f"{API}/admin/backup", params={"t": t}).content
         meta = json.loads(zipfile.ZipFile(io.BytesIO(blob)).read("backup.json"))
-        assert meta["settings"]["schedule"] == custom
+        assert {k: v for k, v in meta["settings"]["schedule"].items() if k != "exceptions"} == custom
         assert meta["stats"][UID]["total"] == stats_before[UID]["total"]
         # mutate
         s.delete(f"{API}/admin/stats")
         s.put(f"{API}/admin/schedule", json=DEFAULT_SCH)
         r = s.post(f"{API}/admin/restore", files={"file": ("b.zip", blob, "application/zip")})
         assert r.status_code == 200, r.text
-        assert s.get(f"{API}/admin/settings").json()["schedule"] == custom
+        assert {k: v for k, v in s.get(f"{API}/admin/settings").json()["schedule"].items() if k != "exceptions"} == custom
         assert s.get(f"{API}/admin/stats").json()[UID]["total"] == stats_before[UID]["total"]
 
     def test_bad_schedule_in_backup_falls_back(self, s):
@@ -240,6 +240,6 @@ class TestBackupStatsSchedule:
         s.put(f"{API}/admin/schedule", json=DEFAULT_SCH)
         r = s.post(f"{API}/admin/restore", files={"file": ("b.zip", out.getvalue(), "application/zip")})
         assert r.status_code == 200, r.text
-        assert s.get(f"{API}/admin/settings").json()["schedule"] == DEFAULT_SCH
+        assert {k: v for k, v in s.get(f"{API}/admin/settings").json()["schedule"].items() if k != "exceptions"} == DEFAULT_SCH
         st = s.get(f"{API}/admin/stats").json()
         assert UID not in st and "DEADBEEF" not in st

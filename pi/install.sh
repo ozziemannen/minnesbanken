@@ -57,7 +57,7 @@ chmod 600 "$DEST/backend/.env"
 
 echo "==> Python-miljö"
 sudo -u "$APP_USER" python3 -m venv --system-site-packages "$DEST/venv"
-sudo -u "$APP_USER" "$DEST/venv/bin/pip" install --upgrade "fastapi>=0.110" "uvicorn>=0.29" python-multipart python-dotenv mfrc522
+sudo -u "$APP_USER" "$DEST/venv/bin/pip" install --upgrade "fastapi>=0.110" "uvicorn>=0.29" python-multipart python-dotenv mfrc522 openpyxl
 
 echo "==> Accesspunkt + captive portal"
 nmcli con delete "$AP_CON" >/dev/null 2>&1 || true

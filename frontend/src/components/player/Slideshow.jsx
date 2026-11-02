@@ -52,6 +52,7 @@ export default function Slideshow({ playlist, onEnded, onBlocked, volume, fading
           <div key={i} className="slide-layer" style={{ animationDuration: `${fade}ms` }} data-testid={`player-slide-${i}`}>
             <img alt="" src={mediaSrc(s.url)} className="slide-img"
               style={{ animationName: `kb-${effects[i % effects.length]}`, animationDuration: `${total}ms` }} />
+            {s.caption && <div className="slide-caption" data-testid={`player-caption-${i}`}><span>{s.caption}</span></div>}
           </div>
         );
       })}
