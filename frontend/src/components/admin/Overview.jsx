@@ -88,6 +88,23 @@ function VolumeCard({ status, reloadStatus }) {
   );
 }
 
+function ReaderHealth({ status }) {
+  if (!status) return null;
+  const st = status.rfid_online ? "ok" : status.rfid_service ? "error" : "offline";
+  return (
+    <section className="rise rounded-lg border border-[#2A364F] bg-[#151D2A] p-6" data-testid="reader-health">
+      <div className="label-mono mb-3">RFID-läsare</div>
+      {st === "ok" && <p className="text-sm text-emerald-400" data-testid="reader-health-text">Ansluten · chip {status.rfid_chip} · {status.rfid_reads} läsningar sedan start</p>}
+      {st === "error" && <p className="text-sm leading-relaxed text-red-300" data-testid="reader-health-text">{status.rfid_error}</p>}
+      {st === "offline" && (
+        <p className="text-sm leading-relaxed text-slate-400" data-testid="reader-health-text">
+          Läsartjänsten har inte hört av sig. Kör <span className="font-mono text-slate-200">sudo ./pi/diagnos.sh</span> på Pi:n för felsökning.
+        </p>
+      )}
+    </section>
+  );
+}
+
 export default function Overview({ status, playlists, tags, reloadStatus }) {
   const act = async (fn, msg) => {
     try { const r = await fn(); toast.success(msg || SCAN_MSG[r.data.action] || "Klart"); reloadStatus(); }
@@ -119,6 +136,7 @@ export default function Overview({ status, playlists, tags, reloadStatus }) {
         </section>
       </div>
       <div className="space-y-6">
+        <ReaderHealth status={status} />
         <VolumeCard status={status} reloadStatus={reloadStatus} />
         <Simulator tags={tags} lastScan={status?.last_scan} onScan={(uid) => act(() => api.post("/admin/rfid/simulate", { uid }))} />
       </div>

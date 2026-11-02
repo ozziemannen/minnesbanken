@@ -89,7 +89,7 @@ store.save()
 # ---------- runtime state ----------
 state = {"status": "idle", "playlist_id": None, "tag_uid": None, "session": 0, "started_at": None}
 learn = {"active": False, "expires": 0.0, "captured_uid": None}
-rfid = {"last_heartbeat": 0.0, "last_scan": None}
+rfid = {"last_heartbeat": 0.0, "last_scan": None, "chip": None, "error": None, "reads": 0}
 login_fails: dict = {}
 
 app = FastAPI()
@@ -476,9 +476,17 @@ async def rfid_scan(body: ScanIn, _=Depends(require_device)):
     return handle_scan(body.uid)
 
 
+class HeartbeatIn(BaseModel):
+    chip: Optional[str] = Field(default=None, max_length=10)
+    error: Optional[str] = Field(default=None, max_length=300)
+    reads: int = 0
+
+
 @api.post("/rfid/heartbeat")
-async def rfid_heartbeat(_=Depends(require_device)):
+async def rfid_heartbeat(body: Optional[HeartbeatIn] = None, _=Depends(require_device)):
     rfid["last_heartbeat"] = time.time()
+    hb = body or HeartbeatIn()
+    rfid.update(chip=hb.chip, error=hb.error, reads=hb.reads)
     return {"ok": True}
 
 
@@ -539,7 +547,9 @@ async def admin_status(_=Depends(require_admin)):
     p = store.find("playlists", "id", state["playlist_id"]) if state["playlist_id"] else None
     tag = store.find("tags", "uid", state["tag_uid"]) if state["tag_uid"] else None
     return {**state, "playlist_name": p["name"] if p else None, "tag_name": tag["name"] if tag else None,
-            "rfid_online": time.time() - rfid["last_heartbeat"] < 15, "last_scan": rfid["last_scan"],
+            "rfid_service": time.time() - rfid["last_heartbeat"] < 15,
+            "rfid_online": time.time() - rfid["last_heartbeat"] < 15 and not rfid["error"],
+            "rfid_chip": rfid["chip"], "rfid_error": rfid["error"], "rfid_reads": rfid["reads"], "last_scan": rfid["last_scan"],
             "learning": learn["active"] and learn["expires"] > time.time(), "idle": idle_info(), "volume": settings["volume"],
             "screen_off": is_closed()}
 

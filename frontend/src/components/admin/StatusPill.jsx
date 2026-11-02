@@ -1,13 +1,17 @@
 export default function StatusPill({ status }) {
-  const online = status?.rfid_online;
   const learning = status?.learning;
-  const color = learning ? "#F59E0B" : online ? "#10B981" : "#64748B";
-  const text = learning ? "Väntar på tagg" : online ? "Läsare ansluten" : "Läsare ej ansluten";
+  const state = learning ? "learning" : status?.rfid_online ? "online" : status?.rfid_service ? "nochip" : "offline";
+  const { color, text } = {
+    learning: { color: "#F59E0B", text: "Väntar på tagg" },
+    online: { color: "#10B981", text: "Läsare ansluten" },
+    nochip: { color: "#EF4444", text: "Läsaren svarar inte" },
+    offline: { color: "#64748B", text: "Läsartjänsten körs inte" },
+  }[state];
   return (
-    <div data-testid="rfid-status-pill"
+    <div data-testid="rfid-status-pill" data-state={state} title={status?.rfid_error || text}
       className="flex h-10 items-center gap-2 rounded-full border border-[#2A364F] bg-[#151D2A]/70 px-3.5 text-xs text-slate-300">
       <span className="relative flex h-2 w-2">
-        {(online || learning) && <span className="ping-soft absolute inset-0 rounded-full" style={{ background: color }} />}
+        {(state === "online" || learning) && <span className="ping-soft absolute inset-0 rounded-full" style={{ background: color }} />}
         <span className="relative h-2 w-2 rounded-full" style={{ background: color }} />
       </span>
       <span className="hidden sm:inline">{text}</span>

@@ -117,8 +117,9 @@ Description=Mediaspelare RFID-läsare (RC522)
 After=mediaspelare.service
 [Service]
 User=$APP_USER
+SupplementaryGroups=spi gpio
 EnvironmentFile=$DEST/backend/.env
-ExecStart=$DEST/venv/bin/python $DEST/rfid_reader.py
+ExecStart=$DEST/venv/bin/python -u $DEST/rfid_reader.py
 Restart=always
 RestartSec=3
 [Install]
