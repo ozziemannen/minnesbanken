@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Felsökning av RFID-läsaren:  sudo ./pi/diagnos.sh
 DEST=/opt/mediaspelare
+[ "$EUID" -eq 0 ] || { echo "Kör med sudo"; exit 1; }
 ok() { echo "  [OK]  $*"; }
 bad() { echo "  [FEL] $*"; }
 
@@ -18,6 +19,7 @@ done
 
 echo "== Användare och grupper"
 U=$(systemctl show -p User --value mediaspelare-rfid)
+U=${U:-${SUDO_USER:-root}}
 echo "  Tjänsten körs som: ${U:-?} – grupper: $(id -nG "$U" 2>/dev/null)"
 id -nG "$U" 2>/dev/null | grep -qw spi && ok "i gruppen spi" || bad "saknar gruppen spi (sudo usermod -aG spi,gpio $U)"
 

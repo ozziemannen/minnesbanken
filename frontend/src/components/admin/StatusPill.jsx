@@ -8,7 +8,7 @@ export default function StatusPill({ status }) {
     offline: { color: "#64748B", text: "Läsartjänsten körs inte" },
   }[state];
   return (
-    <div data-testid="rfid-status-pill" data-state={state} title={status?.rfid_error || text}
+    <div data-testid="rfid-status-pill" data-state={state} title={state === "nochip" ? status?.rfid_error || text : text}
       className="flex h-10 items-center gap-2 rounded-full border border-[#2A364F] bg-[#151D2A]/70 px-3.5 text-xs text-slate-300">
       <span className="relative flex h-2 w-2">
         {(state === "online" || learning) && <span className="ping-soft absolute inset-0 rounded-full" style={{ background: color }} />}

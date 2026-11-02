@@ -1,0 +1,32 @@
+{
+  "summary": "Tested the RFID reader diagnostics. Backend heartbeat: legacy call with no body, call with a {chip,error,reads} body, 403 without a token or with a bad token, and 422 on validation (error >300, chip >10, reads not an int). /admin/status fields checked. I ran pi/rfid_reader.py end-to-end against the backend with fake RPi.GPIO and mfrc522 modules: REQIDL fails and REQALL works, a REQIDL-only variant, chip 0x00, an import failure, a bad token and a missing token. Tag A1B2C3D4 gave exactly one scan per placement (action 'started', playback of 'Skandinavisk sommar'). A no-chip run set rfid_error and rfid_online=false. The 403 log line includes 'fel DEVICE_TOKEN?'. Fake dirs were removed (tempdir plus rmtree, checked). bash -n passes for diagnos.sh and install.sh. The install.sh unit has SupplementaryGroups=spi gpio and python -u. UI: the header pill showed online, nochip (red rgb(239,68,68), text 'Läsaren svarar inte'), offline after more than 15s, and learning ('Väntar på tagg'). The reader-health card shows the chip and read count, the error text, or the offline hint with sudo ./pi/diagnos.sh. The mobile layout is fine. Full regression run: 83/83 passed with -n 0, including 12 new tests. Playback was stopped and learning is inactive at the end.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/rfid/heartbeat", "issue": "reads accepts negative values (no ge=0)"}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [
+      {"component": "StatusPill", "issue": "In the offline state the title tooltip still shows the old rfid_error from the last heartbeat. It should show the offline text instead.", "selector": "[data-testid='rfid-status-pill']", "priority": "LOW"}
+    ],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": ["/app/backend/tests/test_rfid_diagnostics.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Optional: StatusPill title should use rfid_error only when state is 'nochip'",
+    "Optional: diagnos.sh should check for root (EUID) and handle an empty User= (sudo -u '' fails if the unit has no User)"
+  ],
+  "critical_code_review_comments": [
+    "rfid_reader.main(): if run() raises mid-loop, MFRC522() is created again every 5s without GPIO.cleanup()/spi close, so file handles may leak on repeated failures",
+    "diagnos.sh: when the unit has no User=, U is empty and both `id -nG ''` and `sudo -u ''` misbehave; also the script needs root for systemctl stop/start but never checks for it",
+    "Backend tests must run with -n 0 (pytest-xdist workers share global playback/rfid state, and one worker's teardown stop broke another worker's assertion)"
+  ],
+  "updated_files": ["/app/backend/tests/test_rfid_diagnostics.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. Used seed tag A1B2C3D4.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "test_rfid_diagnostics.py writes fake hardware modules to a tempdir and runs pi/rfid_reader.py with PLAYER_URL=http://127.0.0.1:8001 (the fake tag is present 1-4s after start). Always run the suite with -n 0. The rfid in-memory state is left as chip 0x92 with no error at teardown."
+}

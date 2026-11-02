@@ -479,7 +479,7 @@ async def rfid_scan(body: ScanIn, _=Depends(require_device)):
 class HeartbeatIn(BaseModel):
     chip: Optional[str] = Field(default=None, max_length=10)
     error: Optional[str] = Field(default=None, max_length=300)
-    reads: int = 0
+    reads: int = Field(default=0, ge=0)
 
 
 @api.post("/rfid/heartbeat")
