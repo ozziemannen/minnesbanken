@@ -4,7 +4,7 @@ RFID-styrd uppspelning av bildspel (med ljud och Ken Burns-effekter) eller video
 Raspberry Pi Touch Display (1280×720). Pi:n skapar ett eget wifi med captive portal till admin-sidan.
 
 ## Det här behövs
-- Raspberry Pi 3, 4 eller 5 med **Raspberry Pi OS Bookworm Lite** (32- eller 64-bit; Pi 5 kräver 64-bit)
+- Raspberry Pi 3, 4 eller 5 med **Raspberry Pi OS Lite – Bookworm eller Trixie** (64-bit rekommenderas; Pi 5 kräver 64-bit)
 - Raspberry Pi Touch Display (DSI)
 - RC522 RFID-läsare (SPI) + taggar
 - Högtalare i 3,5 mm-uttaget (Pi 3/4), via HDMI eller USB-ljudkort (Pi 5)

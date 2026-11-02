@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Installerar Mediaspelaren på Raspberry Pi OS Bookworm Lite.
+# Installerar Mediaspelaren på Raspberry Pi OS Lite (Bookworm eller Trixie).
 # Kör från projektmappen:  sudo SSID="Mediaspelare" WIFI_PASS="hemligt123" ADMIN_PASS="admin1234" ./pi/install.sh
 set -euo pipefail
 [ "$EUID" -eq 0 ] || { echo "Kör med sudo"; exit 1; }
@@ -19,15 +19,18 @@ AP_CON=mediaspelare-ap
 [ -f "$SRC/pi/www/index.html" ] || { echo "Saknar $SRC/pi/www (förbyggd admin-sida)"; exit 1; }
 
 MODEL=$(tr -d '\0' < /proc/device-tree/model 2>/dev/null || echo "okänd")
-echo "==> Hittade: $MODEL"
+CODENAME=$(. /etc/os-release && echo "${VERSION_CODENAME:-okänd}")
+echo "==> Hittade: $MODEL ($CODENAME)"
 case "$MODEL" in
   *"Raspberry Pi 5"*|*"Compute Module 5"*) GPIO_PKG=python3-rpi-lgpio; IS_PI5=1 ;;
   *) GPIO_PKG=python3-rpi.gpio; IS_PI5=0 ;;
 esac
+# Trixie och nyare: rpi-lgpio är standard och fungerar på alla modeller
+[ "$CODENAME" = "bookworm" ] || GPIO_PKG=python3-rpi-lgpio
 
 echo "==> Paket"
 apt-get update
-if [ "$IS_PI5" = 1 ]; then apt-get remove -y python3-rpi.gpio >/dev/null 2>&1 || true; fi
+if [ "$GPIO_PKG" = python3-rpi-lgpio ]; then apt-get remove -y python3-rpi.gpio >/dev/null 2>&1 || true; fi
 apt-get install -y python3-venv python3-pip "$GPIO_PKG" python3-spidev python3-bcrypt python3-pil python3-jwt \
   cage wlr-randr curl dnsmasq-base network-manager alsa-utils fonts-dejavu-core ffmpeg
 apt-get install -y chromium-browser || apt-get install -y chromium
