@@ -1,0 +1,27 @@
+{
+  "summary": "Tested the Läsartest (RFID read-test) feature on backend and frontend. Backend: new test_reader_test_mode.py has 9 tests and all 9 pass. They cover auth (401), start/poll shape, device scans and admin simulate returning action 'test' with no playback, known/unknown event fields (A1B2C3D4 -> 'Skandinavisk sommar'), filtering with after=N, the 50-event cap, a 400 for an invalid UID, learn mode taking precedence, the test working during closed hours (schedule changed then restored), and playback resuming after DELETE. I also checked manually that each poll extends the 30s expiry, and that after expiry a scan starts playback again. Full regression with -n 0: 92/92 pass. Frontend, desktop 1920 and mobile 390: the 'Testa läsaren' button opens the dialog. The dialog shows the reader status, an empty state, and a live count. Simulated reads appear within 1s, newest first, with only the newest row highlighted. Real device-token scans sent with curl while the dialog was open showed up live. Player state stayed idle during the test. Closing the dialog stopped the test (active=false). The mobile layout has no horizontal overflow. No functional bugs found.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Läsartest dialog (mobile 390px)", "issues": ["Dialog spans the full width from edge to edge with square corners. A small side margin with rounded corners would look more finished. Cosmetic only."]}
+    ]
+  },
+  "test_report_links": ["/app/backend/tests/test_reader_test_mode.py", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Optional: cap the total test-mode duration (e.g. 10 min) or show an indicator on /player. Right now an admin tab left open on the dialog keeps the test alive indefinitely through polling, and real tag scans silently never start playback.",
+    "Optional: the poll loop in ReaderTestDialog has an empty catch {}. A 401 from an expired token fails silently, and the dialog keeps showing 'Lyssnar efter taggar…'."
+  ],
+  "critical_code_review_comments": [
+    "The readtest state is global and in-memory. With two admin dialogs open, closing one sends DELETE and stops the other's test. The other dialog re-POSTs on its next poll, and that POST clears server events, so a read made in that gap can be lost. Low impact.",
+    "Test-mode scans don't update tag last_seen or rfid last-scan stats beyond last_scan. That is probably intended, but worth confirming.",
+    "server.py is about 1070 lines and should be split into modules (rfid, schedule, playback, backup)."
+  ],
+  "updated_files": ["/app/backend/tests/test_reader_test_mode.py"],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. The test scans used unknown UIDs (DEADBEEF, AA00xx, 11223344, 99887766, CAFEBABE) plus the existing A1B2C3D4. Playback was stopped and the test mode was deleted at the end. The schedule was restored.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Endpoint paths: read test is /api/admin/rfid/test; learn is /api/admin/tags/learn; schedule is PUT /api/admin/schedule; current schedule comes from GET /api/admin/settings. Background bash loops get killed when the tool call ends; use setsid nohup to send device scans while the browser is open. The existing tag 'Röda brickan' (DB7FE876) has no playlist. Login is locked globally after 5 failures."
+}

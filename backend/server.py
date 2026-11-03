@@ -89,7 +89,7 @@ store.save()
 # ---------- runtime state ----------
 state = {"status": "idle", "playlist_id": None, "tag_uid": None, "session": 0, "started_at": None}
 learn = {"active": False, "expires": 0.0, "captured_uid": None}
-readtest = {"expires": 0.0, "seq": 0, "events": []}
+readtest = {"expires": 0.0, "started": 0.0, "seq": 0, "events": []}
 rfid = {"last_heartbeat": 0.0, "last_scan": None, "chip": None, "error": None, "reads": 0}
 login_fails: dict = {}
 
@@ -510,7 +510,7 @@ def reader_info() -> dict:
 
 @api.post("/admin/rfid/test")
 async def readtest_start(_=Depends(require_admin)):
-    readtest.update(expires=time.time() + 30, events=[])
+    readtest.update(expires=time.time() + 30, started=time.time(), events=[])
     return {"active": True, "seq": readtest["seq"], "reader": reader_info()}
 
 
@@ -518,7 +518,7 @@ async def readtest_start(_=Depends(require_admin)):
 async def readtest_poll(after: int = 0, _=Depends(require_admin)):
     active = readtest["expires"] > time.time()
     if active:
-        readtest["expires"] = time.time() + 30  # kept alive while the dialog polls
+        readtest["expires"] = min(time.time() + 30, readtest["started"] + 600)  # kept alive while polling, max 10 min
     return {"active": active, "seq": readtest["seq"], "events": [e for e in readtest["events"] if e["seq"] > after],
             "reader": reader_info()}
 

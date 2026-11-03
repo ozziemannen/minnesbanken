@@ -34,6 +34,7 @@ export default function ReaderTestDialog({ tags, onClose }) {
   const [events, setEvents] = useState([]);
   const [reader, setReader] = useState(null);
   const [freshSeq, setFreshSeq] = useState(null);
+  const [ended, setEnded] = useState(false);
   const seq = useRef(0);
 
   useEffect(() => {
@@ -49,8 +50,10 @@ export default function ReaderTestDialog({ tags, onClose }) {
           setEvents((ev) => [...data.events.slice().reverse(), ...ev].slice(0, 50));
           setFreshSeq(data.seq);
         }
-        if (!data.active) await api.post("/admin/rfid/test");
-      } catch {}
+        if (!data.active) { setEnded(true); return; }
+      } catch (e) {
+        if (e?.response?.status === 401) return;
+      }
       if (alive) t = setTimeout(poll, 500);
     };
     api.post("/admin/rfid/test").then(({ data }) => { seq.current = data.seq; setReader(data.reader); poll(); })
@@ -65,7 +68,7 @@ export default function ReaderTestDialog({ tags, onClose }) {
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="max-h-[90vh] max-w-lg overflow-y-auto border-[#2A364F] bg-[#151D2A]" data-testid="readtest-dialog">
+      <DialogContent className="max-h-[90vh] w-[calc(100%-1.5rem)] max-w-lg overflow-y-auto rounded-lg border-[#2A364F] bg-[#151D2A]" data-testid="readtest-dialog">
         <DialogHeader className="pr-8">
           <DialogTitle className="text-slate-100">Läsartest</DialogTitle>
           <DialogDescription>Håll taggar mot läsaren. Varje läsning visas direkt – ingen uppspelning startas medan testet pågår.</DialogDescription>
@@ -73,11 +76,11 @@ export default function ReaderTestDialog({ tags, onClose }) {
         <ReaderLine reader={reader} />
         <div className="flex items-center gap-4 py-2">
           <div className="relative grid h-14 w-14 shrink-0 place-items-center">
-            <span className="scan-wave absolute inset-0 rounded-full border-2 border-orange-500" />
+            {!ended && <span className="scan-wave absolute inset-0 rounded-full border-2 border-orange-500" />}
             <div className="grid h-11 w-11 place-items-center rounded-full bg-orange-500/15 text-orange-400"><Radio className="h-5 w-5" /></div>
           </div>
           <div>
-            <div className="text-sm font-semibold text-slate-100">Lyssnar efter taggar…</div>
+            <div className="text-sm font-semibold text-slate-100" data-testid="readtest-state">{ended ? "Testet avslutades (max 10 minuter)" : "Lyssnar efter taggar…"}</div>
             <div className="text-xs text-slate-400"><span className="font-mono text-orange-400" data-testid="readtest-count">{events.length}</span> läsningar · lyft och lägg tillbaka för att läsa samma tagg igen</div>
           </div>
         </div>

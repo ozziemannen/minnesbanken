@@ -14,6 +14,7 @@ FastAPI (backend/server.py) with JSON-file store + local media dir (offline, no 
 - Slide captions, exception days (closed/special hours), Excel export of tag stats (openpyxl)
 - Per-playlist sound level 10–200% (Web Audio gain above 100%), multiplied with master volume
 - Automatic loudness measurement (ffmpeg ebur128, target -16 LUFS) on upload/restore/startup with de-duplicated queue; suggested level auto-applied in editor; "Utjämna ljudnivåer" bulk action
+- Live reader test dialog (scans listed in real time, no playback, auto-stops after 10 min); shutdown button; reader diagnostics (diagnos.sh, heartbeat chip/error, lgpio LG_WD fix); Pi 3/4/5 + Bookworm/Trixie install support
 ## Backlog
 - P1: logo on idle screen
 - P2: schedule, backup/restore export
