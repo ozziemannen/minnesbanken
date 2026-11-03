@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -31,6 +32,12 @@ def post(path, body=None):
 
 
 def open_reader():
+    # lgpio (Trixie / Pi 5) creates notification pipes in its work dir; it must be writable
+    os.environ.setdefault("LG_WD", tempfile.gettempdir())
+    try:
+        os.chdir(os.environ["LG_WD"])
+    except OSError:
+        os.chdir(tempfile.gettempdir())
     import RPi.GPIO as GPIO
     from mfrc522 import MFRC522
     GPIO.setwarnings(False)

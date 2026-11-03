@@ -118,6 +118,9 @@ After=mediaspelare.service
 [Service]
 User=$APP_USER
 SupplementaryGroups=spi gpio
+RuntimeDirectory=mediaspelare-rfid
+WorkingDirectory=/run/mediaspelare-rfid
+Environment=LG_WD=/run/mediaspelare-rfid
 EnvironmentFile=$DEST/backend/.env
 ExecStart=$DEST/venv/bin/python -u $DEST/rfid_reader.py
 Restart=always

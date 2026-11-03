@@ -34,7 +34,7 @@ PY
 
 echo "== Läsartest (håll en tagg mot läsaren de närmaste 10 sekunderna)"
 systemctl stop mediaspelare-rfid
-sudo -u "$U" "$DEST/venv/bin/python" - <<'PY'
+(cd /tmp && sudo -u "$U" env LG_WD=/tmp "$DEST/venv/bin/python" - <<'PY'
 import time
 try:
     import RPi.GPIO as GPIO
@@ -63,6 +63,7 @@ try:
 except Exception as e:
     print("  [FEL]", e)
 PY
+)
 systemctl start mediaspelare-rfid
 
 echo "== Senaste loggrader från läsartjänsten"
