@@ -62,10 +62,21 @@ def read_uid(reader):
     return "".join(f"{b:02X}" for b in uid[:-1])  # sista byten är kontrollsumma
 
 
+def configure(reader):
+    """Max antenna gain + antenna on; weak clone boards often need it."""
+    if not hasattr(reader, "Write_MFRC522"):
+        return None
+    reader.Write_MFRC522(0x26, 0x70)  # RFCfgReg: RxGain 48 dB
+    reader.AntennaOn()
+    return (reader.Read_MFRC522(0x14) & 0x03) == 0x03  # TxControlReg: Tx1RFEn + Tx2RFEn
+
+
 def run(reader):
     present, last_seen, last_hb, reads = None, 0.0, 0.0, 0
+    last_read, last_init = time.monotonic(), time.monotonic()
+    antenna = configure(reader)
     v, chip = chip_version(reader)
-    log(f"RC522 chip-version: 0x{v:02X} ({CHIPS.get(v, 'okänd') if chip else 'ingen kontakt'})")
+    log(f"RC522 chip-version: 0x{v:02X} ({CHIPS.get(v, 'okänd') if chip else 'ingen kontakt'}) · antenn {'på' if antenna else ('AV' if antenna is False else '?')}")
     while True:
         now = time.monotonic()
         uid = read_uid(reader)
@@ -74,15 +85,24 @@ def run(reader):
                 reads += 1
                 log("Tagg:", uid, "->", post("/api/rfid/scan", {"uid": uid}))
                 present = uid
-            last_seen = now
+            last_seen = last_read = now
         elif present and now - last_seen > GONE_AFTER:
             present = None
+        if now - last_read > 60 and now - last_init > 60:
+            if hasattr(reader, "MFRC522_Init"):
+                reader.MFRC522_Init()  # soft re-init if nothing has been read for a while
+            antenna = configure(reader)
+            last_init = now
         if now - last_hb > 5:
             v, chip = chip_version(reader)
+            if chip and antenna is False:
+                antenna = configure(reader)
             err = None if chip else "RC522 svarar inte via SPI – kontrollera kablage (3.3V, SDA→24, SCK→23, MOSI→19, MISO→21, RST→22)"
+            if chip and antenna is False:
+                err = "RC522 svarar men antennen går inte att slå på – trasig modul eller för svag 3.3V-matning"
             if err:
                 log(err)
-            post("/api/rfid/heartbeat", {"chip": chip, "error": err, "reads": reads})
+            post("/api/rfid/heartbeat", {"chip": chip, "error": err, "reads": reads, "antenna": antenna})
             last_hb = now
         time.sleep(0.12)
 

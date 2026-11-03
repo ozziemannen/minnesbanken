@@ -46,6 +46,10 @@ try:
         print(f"  [FEL] RC522 svarar inte (version 0x{v:02X}) – kontrollera kablage och 3.3V")
     else:
         print(f"  [OK]  RC522 hittad, chip-version 0x{v:02X}")
+    r.Write_MFRC522(0x26, 0x70)
+    r.AntennaOn()
+    tx = r.Read_MFRC522(0x14)
+    print(f"  [{'OK' if tx & 3 == 3 else 'FEL'}]  Antenn {'på' if tx & 3 == 3 else 'AV'} (TxControlReg 0x{tx:02X}) · förstärkning 0x{r.Read_MFRC522(0x26):02X}")
     end, seen = time.time() + 10, set()
     while time.time() < end:
         for mode in (r.PICC_REQIDL, r.PICC_REQALL):
@@ -59,7 +63,7 @@ try:
                 break
         time.sleep(0.1)
     if not seen:
-        print("  [FEL] Ingen tagg lästes. Testa taggen närmare antennen, en annan tagg (13,56 MHz MIFARE) och kontrollera MISO/RST.")
+        print("  [FEL] Ingen tagg lästes. Kontrollera att taggen är 13,56 MHz (MIFARE/NFC, t.ex. vita kortet/blå brickan som följde med RC522) – 125 kHz-taggar fungerar inte. Håll den platt mot antennen.")
 except Exception as e:
     print("  [FEL]", e)
 PY

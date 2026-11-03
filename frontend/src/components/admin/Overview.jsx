@@ -103,7 +103,19 @@ function ReaderHealth({ status, tags }) {
           <Radio className="h-3.5 w-3.5" /> Testa läsaren
         </button>
       </div>
-      {st === "ok" && <p className="text-sm text-emerald-400" data-testid="reader-health-text">Ansluten · chip {status.rfid_chip} · {status.rfid_reads} läsningar sedan start</p>}
+      {st === "ok" && (
+        <>
+          <p className="text-sm text-emerald-400" data-testid="reader-health-text">
+            Ansluten · chip {status.rfid_chip}{status.rfid_antenna === true ? " · antenn på" : ""} · {status.rfid_reads} läsningar sedan start
+          </p>
+          {status.rfid_reads === 0 && (
+            <p className="mt-3 text-xs leading-relaxed text-slate-400" data-testid="reader-health-hint">
+              Läser inga taggar? Taggen måste vara 13,56 MHz (MIFARE/NFC) – 125 kHz-brickor fungerar inte med RC522.
+              Håll den platt mot läsarens antenn (under 2 cm). Den röda lampan på läsaren är bara strömindikering.
+            </p>
+          )}
+        </>
+      )}
       {st === "error" && <p className="text-sm leading-relaxed text-red-300" data-testid="reader-health-text">{status.rfid_error}</p>}
       {st === "offline" && (
         <p className="text-sm leading-relaxed text-slate-400" data-testid="reader-health-text">
