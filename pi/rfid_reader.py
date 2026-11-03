@@ -33,11 +33,11 @@ def post(path, body=None):
 
 def open_reader():
     # lgpio (Trixie / Pi 5) creates notification pipes in its work dir; it must be writable
-    os.environ.setdefault("LG_WD", tempfile.gettempdir())
-    try:
-        os.chdir(os.environ["LG_WD"])
-    except OSError:
-        os.chdir(tempfile.gettempdir())
+    wd = os.environ.get("LG_WD", "")
+    if not (wd and os.path.isdir(wd) and os.access(wd, os.W_OK)):
+        wd = tempfile.gettempdir()
+    os.environ["LG_WD"] = wd
+    os.chdir(wd)
     import RPi.GPIO as GPIO
     from mfrc522 import MFRC522
     GPIO.setwarnings(False)
@@ -96,7 +96,7 @@ def main():
             run(open_reader())
         except Exception as e:
             msg = f"Läsaren kunde inte startas: {e}"
-            if not os.path.exists("/dev/spidev0.0"):
+            if not os.path.exists("/dev/spidev0.0") and "lgd-nfy" not in str(e):
                 msg += " – /dev/spidev0.0 saknas: SPI är inte på (sudo raspi-config nonint do_spi 0 och starta om)"
             log(msg)
             post("/api/rfid/heartbeat", {"chip": None, "error": msg[:300], "reads": 0})

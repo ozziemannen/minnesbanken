@@ -1,0 +1,19 @@
+{
+  "summary": "Verified lgpio work-dir fix (lgd-nfy-3). Negative control: as user nobody from cwd '/', importing a fake RPi.GPIO that creates 'lgd-nfy-3' in cwd fails with PermissionError ('/lgd-nfy-3'), which reproduces the bug. With the fix, rfid_reader.py run as nobody from '/' (PYTHONPATH=fake pkg, PLAYER_URL=http://127.0.0.1:8001, timeout 8) logged 'RC522 chip-version: 0x92 (v2.0)' with no 'Läsaren kunde inte startas' error, and the pipe file landed in /tmp. I first set the error state with a heartbeat carrying the old error; after the reader ran, /api/admin/status showed rfid_online=true, rfid_chip='0x92', rfid_error=null. With LG_WD=/tmp/custom_lgwd the pipe file landed in /tmp/custom_lgwd/lgd-nfy-3. Static checks: bash -n passes for install.sh and diagnos.sh. The unit contains SupplementaryGroups=spi gpio, RuntimeDirectory=mediaspelare-rfid, WorkingDirectory=/run/mediaspelare-rfid and Environment=LG_WD=/run/mediaspelare-rfid. In diagnos.sh the subshell '(cd /tmp && sudo -u $U env LG_WD=/tmp ... <<'PY' ... PY\\n)' is balanced. Admin UI Overview [reader-health-text] showed 'Ansluten · chip 0x92 · 0 läsningar sedan start' and the header showed 'Läsare ansluten'. Regression: 83/83 pytest passed. Fake dirs and lgd-nfy files cleaned up; no reader process left running. One login per check, no lockout.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {"ui_bugs": [], "integration_issues": [], "design_issues": []},
+  "test_report_links": ["/app/backend/tests", "/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [
+    "Optional hardening in rfid_reader.open_reader(): (1) if the LG_WD dir is missing, the code falls back to chdir(tempdir) but os.environ['LG_WD'] still points to the missing dir. Real lgpio reads LG_WD itself, so it may still fail; set os.environ['LG_WD'] to the fallback dir as well. (2) If LG_WD exists but is not writable (tested LG_WD=/), there is no fallback and it fails with Errno 13; also check os.access(dir, os.W_OK) before using it.",
+    "Optional: the 'spidev0.0 saknas' suffix is added to every startup error even when the real cause is something else (e.g. a permission error). Consider adding it only when the error relates to SPI."
+  ],
+  "critical_code_review_comments": [
+    "install.sh: EnvironmentFile=$DEST/backend/.env comes after Environment=LG_WD and would override it if backend/.env ever defines LG_WD. Harmless today."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. Posted one heartbeat with the old error, then normal heartbeats from the simulated reader; status was left online with chip 0x92 (it will go stale/offline because no reader is running).",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To simulate the reader: fake package with RPi/GPIO.py that creates 'lgd-nfy-3' in os.getcwd() on import, plus mfrc522.py. Run as nobody with /usr/bin/python3 (the /root/.venv python is not accessible to nobody), from cwd '/'. Get DEVICE_TOKEN with grep '^DEVICE_TOKEN=' backend/.env without printing it. Login is locked globally after 5 failures."
+}
