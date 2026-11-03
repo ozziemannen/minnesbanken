@@ -29,6 +29,10 @@ def main(root):
         link = os.path.join(cursors, name)
         if not os.path.lexists(link):
             os.symlink("left_ptr", link)
+    # cage/wlroots ignores XCURSOR_THEME and always loads the theme named "default"
+    default = os.path.join(root, "default")
+    if not os.path.lexists(default):
+        os.symlink("transparent", default)
 
 
 if __name__ == "__main__":

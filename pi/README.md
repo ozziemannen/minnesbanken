@@ -45,7 +45,8 @@ installera på den nya och återställa under **Inställningar → Säkerhetskop
    sudo SSID="Mediaspelare" WIFI_PASS="minst8tecken" ADMIN_PASS="admin1234" ./pi/install.sh
    sudo reboot
    ```
-   Valfritt: `COUNTRY=SE` (wifi-land), `ROTATE=90|180|270|normal` (skärmrotation, se nedan).
+   Valfritt: `COUNTRY=SE` (wifi-land), `ROTATE=90|180|270|normal` (skärmrotation, se nedan),
+   `KEEP_TOUCH=1` (behåll pekskärmen – annars stängs touch av så att ingen muspekare visas).
 
 > Får du felet `env: 'bash\r': No such file or directory` har filerna fått Windows-radslut på vägen
 > (t.ex. via en Windows-dator eller Git med autocrlf). Rätta det på Pi:n med
