@@ -89,6 +89,7 @@ store.save()
 # ---------- runtime state ----------
 state = {"status": "idle", "playlist_id": None, "tag_uid": None, "session": 0, "started_at": None}
 learn = {"active": False, "expires": 0.0, "captured_uid": None}
+readtest = {"expires": 0.0, "seq": 0, "events": []}
 rfid = {"last_heartbeat": 0.0, "last_scan": None, "chip": None, "error": None, "reads": 0}
 login_fails: dict = {}
 
@@ -441,6 +442,13 @@ def handle_scan(uid: str) -> dict:
     if learn["active"] and learn["expires"] > time.time():
         learn.update(active=False, captured_uid=uid)
         return {"action": "learned", "uid": uid}
+    if readtest["expires"] > time.time():
+        readtest["seq"] += 1
+        p = store.find("playlists", "id", tag.get("playlist_id")) if tag else None
+        readtest["events"].append({"seq": readtest["seq"], "uid": uid, "at": now_iso(), "known": bool(tag),
+                                   "name": tag["name"] if tag else None, "playlist_name": p["name"] if p else None})
+        del readtest["events"][:-50]
+        return {"action": "test", "uid": uid}
     if is_closed():
         return {"action": "closed", "uid": uid}
     if not tag:
@@ -493,6 +501,32 @@ async def rfid_heartbeat(body: Optional[HeartbeatIn] = None, _=Depends(require_d
 @api.post("/admin/rfid/simulate")
 async def rfid_simulate(body: ScanIn, _=Depends(require_admin)):
     return handle_scan(body.uid)
+
+
+def reader_info() -> dict:
+    alive = time.time() - rfid["last_heartbeat"] < 15
+    return {"service": alive, "online": alive and not rfid["error"], "chip": rfid["chip"], "error": rfid["error"]}
+
+
+@api.post("/admin/rfid/test")
+async def readtest_start(_=Depends(require_admin)):
+    readtest.update(expires=time.time() + 30, events=[])
+    return {"active": True, "seq": readtest["seq"], "reader": reader_info()}
+
+
+@api.get("/admin/rfid/test")
+async def readtest_poll(after: int = 0, _=Depends(require_admin)):
+    active = readtest["expires"] > time.time()
+    if active:
+        readtest["expires"] = time.time() + 30  # kept alive while the dialog polls
+    return {"active": active, "seq": readtest["seq"], "events": [e for e in readtest["events"] if e["seq"] > after],
+            "reader": reader_info()}
+
+
+@api.delete("/admin/rfid/test")
+async def readtest_stop(_=Depends(require_admin)):
+    readtest["expires"] = 0.0
+    return {"active": False}
 
 
 @api.post("/admin/playlists/{pid}/play")

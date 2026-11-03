@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { Play, Square, ScanLine, ExternalLink, Image as ImageIcon, Film, Volume2, VolumeX } from "lucide-react";
+import { Play, Square, ScanLine, ExternalLink, Image as ImageIcon, Film, Volume2, VolumeX, Radio } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg } from "@/lib/api";
+import ReaderTestDialog from "@/components/admin/ReaderTestDialog";
 import { Slider } from "@/components/ui/slider";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
@@ -12,6 +13,7 @@ const SCAN_MSG = {
   no_playlist: "Taggen saknar kopplad uppspelning",
   learned: "Taggen fångades för inlärning",
   closed: "Utanför öppettiderna – taggen ignoreras",
+  test: "Läsartest pågår – ingen uppspelning startas",
 };
 
 function NowPlaying({ status, onStop }) {
@@ -88,12 +90,19 @@ function VolumeCard({ status, reloadStatus }) {
   );
 }
 
-function ReaderHealth({ status }) {
+function ReaderHealth({ status, tags }) {
+  const [testing, setTesting] = useState(false);
   if (!status) return null;
   const st = status.rfid_online ? "ok" : status.rfid_service ? "error" : "offline";
   return (
     <section className="rise rounded-lg border border-[#2A364F] bg-[#151D2A] p-6" data-testid="reader-health">
-      <div className="label-mono mb-3">RFID-läsare</div>
+      <div className="mb-3 flex items-center">
+        <div className="label-mono mr-auto">RFID-läsare</div>
+        <button onClick={() => setTesting(true)} data-testid="readtest-open-button"
+          className="flex h-9 items-center gap-1.5 rounded-full border border-orange-500/60 px-4 text-xs font-semibold text-orange-400 transition-colors hover:bg-orange-500 hover:text-white">
+          <Radio className="h-3.5 w-3.5" /> Testa läsaren
+        </button>
+      </div>
       {st === "ok" && <p className="text-sm text-emerald-400" data-testid="reader-health-text">Ansluten · chip {status.rfid_chip} · {status.rfid_reads} läsningar sedan start</p>}
       {st === "error" && <p className="text-sm leading-relaxed text-red-300" data-testid="reader-health-text">{status.rfid_error}</p>}
       {st === "offline" && (
@@ -101,6 +110,7 @@ function ReaderHealth({ status }) {
           Läsartjänsten har inte hört av sig. Kör <span className="font-mono text-slate-200">sudo ./pi/diagnos.sh</span> på Pi:n för felsökning.
         </p>
       )}
+      {testing && <ReaderTestDialog tags={tags} onClose={() => setTesting(false)} />}
     </section>
   );
 }
@@ -136,7 +146,7 @@ export default function Overview({ status, playlists, tags, reloadStatus }) {
         </section>
       </div>
       <div className="space-y-6">
-        <ReaderHealth status={status} />
+        <ReaderHealth status={status} tags={tags} />
         <VolumeCard status={status} reloadStatus={reloadStatus} />
         <Simulator tags={tags} lastScan={status?.last_scan} onScan={(uid) => act(() => api.post("/admin/rfid/simulate", { uid }))} />
       </div>

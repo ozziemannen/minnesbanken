@@ -83,7 +83,7 @@
    "name": "Blå brickan",
    "playlist_id": "ea4cd291dc4b45439d7a1923143db364",
    "created_at": "2026-10-30T10:43:50.606340+00:00",
-   "last_seen": "2026-11-03T08:18:02.054436+00:00"
+   "last_seen": "2026-11-03T08:21:47.823832+00:00"
   },
   {
    "uid": "DB7FE876",
@@ -94,7 +94,7 @@
   }
  ],
  "settings": {
-  "password_hash": "$2b$12$txcE7cJv4ZZ8M/26Si30wOo.xu6I17tQ35zH5FhXsjRRq4WNjaI6y",
+  "password_hash": "$2b$12$1an4rR8RND5MZWwhG2ZBkuPR17fpWi4ESb/k7boZmcSwB5wUh8Cpa",
   "wifi_ssid": "Minnesbanken",
   "wifi_password": "banken123",
   "idle_media_id": "c69103612ee342a0a2f64e47e405802f",
@@ -117,11 +117,11 @@
  },
  "stats": {
   "A1B2C3D4": {
-   "total": 17,
+   "total": 20,
    "days": {
     "2026-10-30": 1,
     "2026-11-02": 10,
-    "2026-11-03": 6
+    "2026-11-03": 9
    }
   }
  }
