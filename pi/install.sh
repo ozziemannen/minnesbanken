@@ -50,6 +50,7 @@ rm -rf "$DEST/www" && cp -r "$SRC/pi/www" "$DEST/www"
 # Ta bort Windows-radslut (CRLF) om filerna passerat en Windows-dator
 sed -i 's/\r$//' "$DEST/kiosk.sh" "$DEST/rfid_reader.py" "$DEST/backend/server.py" "$DEST/backend/localdisk.py"
 echo "ROTATE=$ROTATE" > "$DEST/kiosk.conf"
+python3 "$SRC/pi/make_cursor.py" "$DEST/cursors"
 
 if [ ! -f "$DEST/backend/.env" ]; then
   cat > "$DEST/backend/.env" <<EOF
@@ -146,6 +147,9 @@ StandardOutput=journal
 UtmpIdentifier=tty1
 UtmpMode=user
 Environment=XDG_SESSION_TYPE=wayland
+Environment=XCURSOR_PATH=$DEST/cursors
+Environment=XCURSOR_THEME=transparent
+Environment=XCURSOR_SIZE=24
 ExecStart=/usr/bin/cage -d -s -- $DEST/kiosk.sh
 Restart=always
 RestartSec=3
