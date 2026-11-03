@@ -4,7 +4,7 @@ export default function StatusPill({ status }) {
   const { color, text } = {
     learning: { color: "#F59E0B", text: "Väntar på tagg" },
     online: { color: "#10B981", text: "Läsare ansluten" },
-    nochip: { color: "#EF4444", text: "Läsaren svarar inte" },
+    nochip: { color: "#EF4444", text: status?.rfid_chip && status?.rfid_antenna === false ? "Antennfel" : "Läsaren svarar inte" },
     offline: { color: "#64748B", text: "Läsartjänsten körs inte" },
   }[state];
   return (

@@ -1,0 +1,25 @@
+{
+  "summary": "Tested the RC522 antenna fix. Real hardware was not available, so the reader was run against fake RPi.GPIO and mfrc522 modules (PYTHONPATH, run from /tmp with timeout) talking to the local backend on 127.0.0.1:8001. (1) Normal fake: Write_MFRC522(0x26,0x70) was called, the log showed 'RC522 chip-version: 0x92 (v2.0) · antenn på', exactly one 'Tagg: A1B2C3D4' line during a 12s placement (playback started), and /api/admin/status returned rfid_antenna=true, rfid_reads=1, rfid_online=true. (2) AntennaOn as a no-op: the log said 'antenn AV', the antenna-error log and heartbeat repeated every 5s, the status had rfid_antenna=false, rfid_online=false and the error string, and the UI pill had data-state='nochip' with the error as its title while reader-health showed the error in red. (3) Older library without Write_MFRC522/MFRC522_Init: no crash, the log said 'antenn ?', rfid_antenna was null, and the read still registered. (4) No-tag fake run for 70s: after 60s without reads, MFRC522_Init was called once and configure ran again (2x Write 0x26). UI with heartbeat {chip 0x92, antenna true, reads 0}: the text read 'Ansluten · chip 0x92 · antenn på · 0 läsningar sedan start' and the 13,56 MHz hint was visible. With reads=3 the hint was hidden. With antenna=null 'antenn på' was not shown. With antenna error the hint was hidden. bash -n diagnos.sh passed. Regression: 92/92 pytest passed (-n 0).",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Header status pill", "issues": ["In the antenna-failure state the pill text says 'Läsaren svarar inte' even though the chip does answer over SPI. The exact error appears only in the title tooltip and in the reader-health card. A distinct label such as 'Antennfel' would be clearer. Cosmetic only."]}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/pytest/pytest_results.xml"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "rfid_reader.run: when antenna is False, configure() is retried every 5s heartbeat. That is fine, but every retry rewrites RFCfgReg and the error log repeats every 5s, which may flood journalctl on a broken board. Consider logging only on state change.",
+    "The re-init when no reads for 60s happens every 60s indefinitely while idle. That is harmless, but MFRC522_Init on some libs resets the gain to the default, which configure() then restores. OK.",
+    "The hint is shown only in the 'ok' state (reads===0). It is not shown in the antenna-error state, which matches the request.",
+    "server.py is still about 1070 lines (carried over from earlier iterations)."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "seed_data_creation": "None. Fake module dirs were created in /tmp and deleted afterwards. Playback was stopped via POST /api/admin/stop.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "To simulate the reader, put fake RPi/GPIO.py and mfrc522.py in a dir, cd /tmp, and run PYTHONPATH=<dir> DEVICE_TOKEN=... PLAYER_URL=http://127.0.0.1:8001 timeout N python3 -u /app/pi/rfid_reader.py. The fake needs MI_OK=0, PICC_REQIDL and PICC_REQALL. Heartbeat state stays fresh for 15s, and the admin UI polls status every 2s. Login token key is 'token'. Login is locked globally after 5 failures."
+}
