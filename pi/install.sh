@@ -88,7 +88,7 @@ address=/#/$AP_IP
 dhcp-option=114,http://$AP_IP/admin
 EOF
 cat > /etc/sudoers.d/mediaspelare <<EOF
-$APP_USER ALL=(root) NOPASSWD: /usr/bin/nmcli, /usr/bin/date, /usr/sbin/reboot, /usr/bin/systemctl restart mediaspelare-kiosk
+$APP_USER ALL=(root) NOPASSWD: /usr/bin/nmcli, /usr/bin/date, /usr/sbin/reboot, /usr/sbin/poweroff, /usr/bin/systemctl restart mediaspelare-kiosk
 EOF
 chmod 440 /etc/sudoers.d/mediaspelare
 timedatectl set-timezone "${TIMEZONE:-Europe/Stockholm}" || true

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Wifi, KeyRound, Power, RotateCcw, HardDrive } from "lucide-react";
+import { Wifi, KeyRound, Power, PowerOff, RotateCcw, HardDrive } from "lucide-react";
 import { toast } from "sonner";
 import { api, errMsg, formatSize } from "@/lib/api";
 import Confirm from "@/components/admin/Confirm";
@@ -68,6 +68,13 @@ function SystemCard({ s }) {
         <button className={btn} disabled={!s.on_pi} onClick={() => run("restart-player", "Spelaren startas om")} data-testid="restart-player-button"><RotateCcw className="h-4 w-4" /> Starta om spelaren</button>
         <Confirm title="Starta om Raspberry Pi?" text="Wifi försvinner en stund medan Pi:n startar om." confirmLabel="Starta om" onConfirm={() => run("reboot", "Pi:n startar om")}>
           <button className={btn} disabled={!s.on_pi} data-testid="reboot-button"><Power className="h-4 w-4" /> Starta om Pi</button>
+        </Confirm>
+        <Confirm title="Stäng av Raspberry Pi?" text="Skärm, wifi och RFID-läsare stängs av. För att starta igen: dra ur strömkabeln och sätt i den igen. Vänta tills den gröna lampan slutat blinka innan du drar ur strömmen."
+          confirmLabel="Stäng av" onConfirm={() => run("shutdown", "Pi:n stängs av – vänta ca 20 sekunder innan du drar ur strömmen")}>
+          <button disabled={!s.on_pi} data-testid="shutdown-button"
+            className="flex h-11 items-center gap-2 rounded-full border border-red-500/50 px-5 text-sm text-red-300 transition-colors hover:bg-red-500 hover:text-white disabled:opacity-40">
+            <PowerOff className="h-4 w-4" /> Stäng av Pi
+          </button>
         </Confirm>
       </div>
     </Card>

@@ -805,10 +805,11 @@ async def set_wifi(body: WifiIn, _=Depends(require_admin)):
 
 
 @api.post("/admin/system/{action}")
-async def system_action(action: Literal["reboot", "restart-player"], _=Depends(require_admin)):
+async def system_action(action: Literal["reboot", "restart-player", "shutdown"], _=Depends(require_admin)):
     if not ON_PI:
         raise HTTPException(status_code=400, detail="Endast tillgängligt på Raspberry Pi")
-    cmd = ("sudo", "reboot") if action == "reboot" else ("sudo", "systemctl", "restart", "mediaspelare-kiosk")
+    cmd = {"reboot": ("sudo", "reboot"), "shutdown": ("sudo", "poweroff"),
+           "restart-player": ("sudo", "systemctl", "restart", "mediaspelare-kiosk")}[action]
     asyncio.create_task(run_later(*cmd, delay=1.0))
     return {"ok": True}
 
