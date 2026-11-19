@@ -157,7 +157,7 @@ Environment=XDG_SESSION_TYPE=wayland
 Environment=XCURSOR_PATH=$DEST/cursors
 Environment=XCURSOR_THEME=transparent
 Environment=XCURSOR_SIZE=24
-ExecStart=/usr/bin/cage -d -s -- $DEST/kiosk.sh
+ExecStart=/usr/bin/cage -m extend -d -s -- $DEST/kiosk.sh
 Restart=always
 RestartSec=3
 [Install]

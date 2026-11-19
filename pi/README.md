@@ -82,6 +82,15 @@ Touch Display 2 är stående (720×1280) från fabrik. Installationen roterar ti
 `ROTATE=90`. Blir bilden upp-och-ner: ändra till `270` i `/opt/mediaspelare/kiosk.conf` och kör
 `sudo systemctl restart mediaspelare-kiosk`. Är skärmen redan liggande: `ROTATE=normal`.
 
+## Extra skärm via HDMI (spegling)
+Ansluter du en HDMI-skärm visar den automatiskt samma bild som den inbyggda skärmen – även om den
+kopplas in under drift (inom några sekunder). HDMI-skärmen ställs i samma upplösning som
+huvudskärmen (1280×720) om den stöder det, annars skalas bilden. Rotationen (`ROTATE`) gäller bara
+den inbyggda skärmen. Finns ingen DSI-skärm används HDMI-skärmen som huvudskärm.
+
+Schemalagd släckning (öppettider) släcker bara den inbyggda skärmens bakgrundsbelysning.
+På Pi 3 kan två skärmar ge hackigare Ken Burns-effekter.
+
 ## Ljud
 Välj utgång med `sudo raspi-config` → System Options → Audio, och volym med `alsamixer`.
 
