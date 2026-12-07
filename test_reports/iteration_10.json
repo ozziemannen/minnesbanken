@@ -1,0 +1,31 @@
+{
+  "summary": "Tested the new per-slide pinch-zoom feature end-to-end. Backend: wrote /app/backend/tests/test_slide_zoom.py (6 tests) covering (a) POST playlists with slides.zoom true/false persisting and round-tripping through GET, (b) zoom defaults to false when omitted, (c) 'zoom':'abc' is rejected with 422, (d) PUT toggles the flag on existing playlists, (e) GET /api/player/state returns playlist.slides[i].zoom while playing, (f) zip backup (POST /api/admin/backup/token -> GET /api/admin/backup?t=) contains the zoom flags in meta.json and POST /api/admin/restore preserves them. All 6 new tests pass. Full regression: python -m pytest tests -q -n 0 -> 98 passed, ~72s. Admin UI: created a TEST_zoom playlist via API (3 slides zoom [on, off, on]) and verified the editor shows a 'Tillåt zoom' Checkbox with data-testid slide-zoom-0/1/2 reflecting data-state checked/unchecked, defaults to unchecked for a newly added slide via picker, keeps the flag after moving slides up/down, Skandinavisk sommar (no zoom field in storage) opens with all unchecked and saves cleanly. Mobile viewport 390x844: checkbox + 'Tillåt zoom' label visible, not clipped (box w=20,h=20 at x=220, label visible). Player: with TEST_zoom playing, verified via CDP Input.synthesizePinchGesture that player-zoom-0 (zoom on) scales to 3.1-3.72 with translate3d values inside the clamp window [width*(1-s), 0] x [height*(1-s), 0], and that pinching out clamps transform back to '' with dataset.scale '1.00' (never < 1). player-zoom-1 (zoom off) transform stays '' after a pinch. When slide 2 appears, player-zoom-2 starts with empty transform (zoom reset for every new image) even though slide 0 was left zoomed in. Caption player-caption-2 'Bildtext 2' is OUTSIDE the player-zoom-2 wrapper (DOM check) and renders at the bottom. Idle: with POST /api/admin/stop, player-idle-image receives no transform after pinch, window.visualViewport.scale stays 1, no element in the DOM has an inline scale() transform, getComputedStyle(player-root).touchAction === 'none'. contextmenu event dispatched on player-root returns defaultPrevented===true. Video playback case could NOT be tested in this environment: no video media file exists on disk (only 3 jpgs + 1 wav) and ffmpeg is not installed, so a .webm could not be uploaded. Playlist id 89529587afba44d28e589be4e26b0115 does not exist. Cleanup: TEST_zoom deleted, playback stopped, schedule left disabled, Skandinavisk sommar / s1-s3 images / ton.wav preserved.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": []
+  },
+  "test_report_links": [
+    "/app/backend/tests/test_slide_zoom.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "Video pinch-no-op / no-overlay check was not executable here (no video media file, ffmpeg absent, playlist id 89529587afba44d28e589be4e26b0115 does not exist). Please verify manually on the Pi or upload a small .webm into /app/backend/data/media/ and re-run the relevant player checks: paused=false, controls=false, disablePictureInPicture=true, disableRemotePlayback=true, controlslist='nodownload nofullscreen noremoteplayback', pinch does not transform the <video>, no icon/overlay visible at ~0.3 s and ~1.5 s after start."
+  ],
+  "critical_code_review_comments": [
+    "usePinchZoom returns an empty handlers object when enabled=false; good - no pointer listeners attach on zoom-off slides. However the pan/zoom path uses pointer events, so a stylus or mouse with buttons pressed could also drag/pinch on a non-touch device. For a museum kiosk this is fine, but noting it for completeness.",
+    "Slide uses key={i} in Slideshow (step index). This is intentional so that the previous layer stays mounted during crossfade and the new slide remounts with fresh usePinchZoom state (zoom reset per image) - confirmed in testing.",
+    "Backend Slide.zoom defaults to False and is validated as a strict bool by Pydantic - 'zoom':'abc' correctly returns 422. clean_backup uses PlaylistIn(**p) so restored playlists keep the same validation; verified round-trip.",
+    "server.py is still ~1071 lines (pre-existing; not changed by this feature)."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_slide_zoom.py (new)"
+  ],
+  "success_rate": {"backend": "100% (98/98 pytest, incl. 6 new)", "frontend": "100% on image slideshow + idle + context-menu; video case not reachable here"},
+  "test_credentials": "Admin: password 'mediaspelare' at /admin and POST /api/auth/login",
+  "seed_data_creation": "Created TEST_zoom playlist (id 1eb87f86806b43ad8546246681e0518a, 3 slides, zoom [true,false,true]) for the player test, then deleted it. Backend tests create TEST_zoom_* playlists and auto-delete them. No media files were added or removed. Schedule left disabled, player left idle.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Pinch-zoom simulated via page.context.new_cdp_session + Emulation.setTouchEmulationEnabled + Input.synthesizePinchGesture (gestureSourceType='touch'). The implementation uses pointer events, and touch emulation delivers them as pointer events, so this works in headless Chromium - the page's data-testid player-zoom-{i} actually gets an inline translate3d/scale transform. visualViewport.scale is a weak check in headless Chromium (stays 1 even without touch-action:none). No video media exists; use ffmpeg or a pre-built .webm to test the video path. Admin password remains 'mediaspelare'; dev token in backend/.env unchanged."
+}
