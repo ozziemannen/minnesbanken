@@ -47,9 +47,9 @@ until curl -s -o /dev/null http://127.0.0.1/api/player/state; do sleep 1; done
 BROWSER=$(command -v chromium-browser || command -v chromium)
 exec "$BROWSER" \
   --kiosk --noerrdialogs --disable-infobars --no-first-run \
-  --ozone-platform=wayland \
+  --ozone-platform=wayland --disable-pinch \
   --autoplay-policy=no-user-gesture-required \
-  --disable-session-crashed-bubble --disable-features=Translate,TouchpadOverscrollHistoryNavigation \
+  --disable-session-crashed-bubble --disable-features=Translate,TouchpadOverscrollHistoryNavigation,MediaRouter,GlobalMediaControls \
   --check-for-update-interval=31536000 --password-store=basic \
   --user-data-dir=/opt/mediaspelare/data/chromium \
   http://127.0.0.1/player

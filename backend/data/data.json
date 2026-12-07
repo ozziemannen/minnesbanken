@@ -42,6 +42,19 @@
    "loudness_status": "done",
    "loudness": -18.4,
    "suggested_level": 130
+  },
+  {
+   "id": "3e2d0e09cc1e483ebb60cdf153653a07",
+   "filename": "3e2d0e09cc1e483ebb60cdf153653a07.webm",
+   "name": "TEST_video.webm",
+   "kind": "video",
+   "size": 554058,
+   "width": null,
+   "height": null,
+   "created_at": "2026-12-07T09:18:53.548562+00:00",
+   "loudness_status": "none",
+   "loudness": null,
+   "suggested_level": null
   }
  ],
  "playlists": [
@@ -59,22 +72,71 @@
      "media_id": "4315cc9920b7424e88a8928f825f3339",
      "duration": 4.0,
      "effect": "zoom_in",
-     "caption": "Midsommarstång i Dalarna, 1920-tal"
+     "caption": "Midsommarstång i Dalarna, 1920-tal",
+     "zoom": false
     },
     {
      "media_id": "fb16f44e89f648cd951566eb7679fe77",
      "duration": 4.0,
      "effect": "pan_left",
-     "caption": "Fiskebåtar i hamnen vid Smögen – fotograferad en tidig sommarmorgon av en okänd fotograf, ur museets samlingar sedan 1954 och mycket annatXX"
+     "caption": "Fiskebåtar i hamnen vid Smögen – fotograferad en tidig sommarmorgon av en okänd fotograf, ur museets samlingar sedan 1954 och mycket annatXX",
+     "zoom": false
     },
     {
      "media_id": "c69103612ee342a0a2f64e47e405802f",
      "duration": 4.0,
      "effect": "drift",
-     "caption": ""
+     "caption": "",
+     "zoom": false
     }
    ],
    "created_at": "2026-10-30T10:43:50.470522+00:00"
+  },
+  {
+   "id": "0088dac3cf6f4244b11e0652fc3168fa",
+   "name": "TEST_zoom",
+   "kind": "slideshow",
+   "audio_id": null,
+   "video_id": null,
+   "length_mode": "images",
+   "transition_ms": 500,
+   "volume": 100,
+   "slides": [
+    {
+     "media_id": "4315cc9920b7424e88a8928f825f3339",
+     "duration": 7.0,
+     "effect": "zoom_in",
+     "caption": "",
+     "zoom": true
+    },
+    {
+     "media_id": "fb16f44e89f648cd951566eb7679fe77",
+     "duration": 7.0,
+     "effect": "none",
+     "caption": "",
+     "zoom": false
+    },
+    {
+     "media_id": "c69103612ee342a0a2f64e47e405802f",
+     "duration": 7.0,
+     "effect": "pan_left",
+     "caption": "Bildtext",
+     "zoom": true
+    }
+   ],
+   "created_at": "2026-12-07T09:18:53.695294+00:00"
+  },
+  {
+   "id": "89529587afba44d28e589be4e26b0115",
+   "name": "TEST_vid",
+   "kind": "video",
+   "audio_id": null,
+   "video_id": "3e2d0e09cc1e483ebb60cdf153653a07",
+   "length_mode": "audio",
+   "transition_ms": 1200,
+   "volume": 100,
+   "slides": [],
+   "created_at": "2026-12-07T09:18:53.825453+00:00"
   }
  ],
  "tags": [
@@ -83,7 +145,7 @@
    "name": "Blå brickan",
    "playlist_id": "ea4cd291dc4b45439d7a1923143db364",
    "created_at": "2026-10-30T10:43:50.606340+00:00",
-   "last_seen": "2026-11-03T09:06:30.526153+00:00"
+   "last_seen": "2026-12-07T09:17:54.879933+00:00"
   },
   {
    "uid": "DB7FE876",
@@ -94,7 +156,7 @@
   }
  ],
  "settings": {
-  "password_hash": "$2b$12$.bY3tygTD0mW61vHllJleuN4RKTRrBGcC0vaHtzWrsATk73Mxp4gu",
+  "password_hash": "$2b$12$akuJ7H0d.7fM/lavJKPkI.EQVo9n2N/NxKcZ0CHqdq/go/T7mRute",
   "wifi_ssid": "Minnesbanken",
   "wifi_password": "banken123",
   "idle_media_id": "c69103612ee342a0a2f64e47e405802f",
@@ -117,11 +179,12 @@
  },
  "stats": {
   "A1B2C3D4": {
-   "total": 43,
+   "total": 48,
    "days": {
     "2026-10-30": 1,
     "2026-11-02": 10,
-    "2026-11-03": 32
+    "2026-11-03": 32,
+    "2026-12-07": 5
    }
   }
  }

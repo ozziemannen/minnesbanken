@@ -46,7 +46,7 @@ installera på den nya och återställa under **Inställningar → Säkerhetskop
    sudo reboot
    ```
    Valfritt: `COUNTRY=SE` (wifi-land), `ROTATE=90|180|270|normal` (skärmrotation, se nedan),
-   `KEEP_TOUCH=1` (behåll pekskärmen – annars stängs touch av så att ingen muspekare visas).
+   `KEEP_TOUCH=0` (stäng av pekskärmen helt – då fungerar inte heller zoom med fingrarna).
 
 > Får du felet `env: 'bash\r': No such file or directory` har filerna fått Windows-radslut på vägen
 > (t.ex. via en Windows-dator eller Git med autocrlf). Rätta det på Pi:n med
@@ -66,6 +66,12 @@ installera på den nya och återställa under **Inställningar → Säkerhetskop
 Regler: samma tagg under pågående uppspelning gör ingenting; en annan tagg avbryter och startar sin
 uppspelning; samma tagg igen efter att uppspelningen är klar startar om den. En tagg som ligger kvar
 på läsaren räknas bara en gång – lyft och lägg tillbaka för att starta om.
+
+## Zoom med fingrarna
+I en uppspelning kan du kryssa i **Tillåt zoom** för enstaka bilder. Besökaren kan då nypa med två
+fingrar för att zooma (upp till 4×) och dra med ett finger för att flytta den inzoomade bilden.
+Zoomen nollställs varje gång nästa bild visas. Pausbilden och filmer går aldrig att zooma, och
+bilder utan kryss reagerar inte på tryck. Kräver att pekskärmen är på (standard).
 
 ## Öppettider och klockan
 Under **Viloläge → Öppettider** väljer du dagar och tider då skärmen ska vara tänd. Utanför öppettiderna

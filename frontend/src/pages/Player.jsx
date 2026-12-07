@@ -3,15 +3,17 @@ import { api, mediaSrc } from "@/lib/api";
 import Slideshow from "@/components/player/Slideshow";
 import useVolume, { FADE_MS } from "@/components/player/useVolume";
 
+const NO_OVERLAYS = { disablePictureInPicture: true, disableRemotePlayback: true, controlsList: "nodownload nofullscreen noremoteplayback" };
+
 function IdleView({ idle }) {
   if (!idle) return <div className="absolute inset-0 bg-black" data-testid="player-idle-empty" />;
   const src = mediaSrc(idle.url);
   if (idle.kind === "video")
     return (
       <video key={src} data-testid="player-idle-video" className="absolute inset-0 w-full h-full object-cover"
-        src={src} autoPlay muted loop playsInline />
+        src={src} autoPlay muted loop playsInline {...NO_OVERLAYS} />
     );
-  return <img data-testid="player-idle-image" alt="" className="absolute inset-0 w-full h-full object-cover" src={src} />;
+  return <img data-testid="player-idle-image" alt="" draggable={false} className="absolute inset-0 w-full h-full object-cover" src={src} />;
 }
 
 function VideoView({ url, onEnded, onBlocked, volume, fading, level }) {
@@ -22,7 +24,7 @@ function VideoView({ url, onEnded, onBlocked, volume, fading, level }) {
   }, [url, onBlocked]);
   return (
     <video ref={ref} data-testid="player-video" className="absolute inset-0 w-full h-full object-contain bg-black"
-      src={mediaSrc(url)} playsInline onEnded={onEnded} onError={onEnded} />
+      src={mediaSrc(url)} playsInline onEnded={onEnded} onError={onEnded} {...NO_OVERLAYS} />
   );
 }
 
@@ -89,7 +91,7 @@ export default function Player() {
   const volume = snap?.volume;
 
   return (
-    <div className="player-root fixed inset-0 overflow-hidden" data-testid="player-root">
+    <div className="player-root fixed inset-0 overflow-hidden" data-testid="player-root" onContextMenu={(e) => e.preventDefault()}>
       {!snap?.screen_off && <IdleView idle={snap?.idle} />}
       {shown && (
         <div key={shown.session} className="absolute inset-0 bg-black" data-testid="player-playback" data-fading={fading ? "true" : "false"}

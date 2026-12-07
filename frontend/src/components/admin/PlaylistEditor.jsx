@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Slider } from "@/components/ui/slider";
+import { Checkbox } from "@/components/ui/checkbox";
 import { api, errMsg, mediaSrc, EFFECTS } from "@/lib/api";
 import MediaPicker from "@/components/admin/MediaPicker";
 import PreviewDialog, { resolveDraft } from "@/components/admin/PreviewDialog";
@@ -74,6 +75,11 @@ function SlideRow({ slide, index, total, media, onChange, onMove, onRemove }) {
         <SelectTrigger className="h-10 w-44 bg-[#151D2A]" data-testid={`slide-effect-${index}`}><SelectValue /></SelectTrigger>
         <SelectContent>{EFFECTS.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}</SelectContent>
       </Select>
+      <label className="flex h-10 cursor-pointer items-center gap-2 text-xs text-slate-300" title="Besökaren kan zooma i bilden med två fingrar på skärmen">
+        <Checkbox checked={!!slide.zoom} onCheckedChange={(v) => onChange({ zoom: v === true })} data-testid={`slide-zoom-${index}`}
+          className="h-5 w-5 border-[#2A364F] bg-[#151D2A] data-[state=checked]:border-orange-500 data-[state=checked]:bg-orange-500 data-[state=checked]:text-white" />
+        Tillåt zoom
+      </label>
       <div className="ml-auto flex">
         <MiniBtn disabled={index === 0} onClick={() => onMove(-1)} testid={`slide-up-${index}`}><ArrowUp className="h-4 w-4" /></MiniBtn>
         <MiniBtn disabled={index === total - 1} onClick={() => onMove(1)} testid={`slide-down-${index}`}><ArrowDown className="h-4 w-4" /></MiniBtn>
@@ -151,7 +157,7 @@ function SlideshowFields({ d, set, media, byId }) {
         </div>
       </div>
       <MediaPicker open={picking} onClose={() => setPicking(false)} media={media} kind="image" multiple title="Välj bilder"
-        onPick={(ids) => set({ slides: [...d.slides, ...ids.map((id) => ({ media_id: id, duration: 6, effect: "random", caption: "" }))] })} />
+        onPick={(ids) => set({ slides: [...d.slides, ...ids.map((id) => ({ media_id: id, duration: 6, effect: "random", caption: "", zoom: false }))] })} />
     </>
   );
 }

@@ -359,6 +359,7 @@ class Slide(BaseModel):
     duration: float = Field(default=6, ge=0.5, le=600)
     effect: str = "random"
     caption: str = Field(default="", max_length=140)
+    zoom: bool = False
 
 
 class PlaylistIn(BaseModel):

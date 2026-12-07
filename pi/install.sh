@@ -51,13 +51,16 @@ rm -rf "$DEST/www" && cp -r "$SRC/pi/www" "$DEST/www"
 sed -i 's/\r$//' "$DEST/kiosk.sh" "$DEST/rfid_reader.py" "$DEST/backend/server.py" "$DEST/backend/localdisk.py"
 echo "ROTATE=$ROTATE" > "$DEST/kiosk.conf"
 python3 "$SRC/pi/make_cursor.py" "$DEST/cursors"
-# Touch används inte: ignorera pekskärmen så att ingen pekare visas och oavsiktliga tryck inte gör något
-if [ "${KEEP_TOUCH:-0}" != 1 ]; then
-  cat > /etc/udev/rules.d/98-mediaspelare-notouch.rules <<'EOF'
+# Pekskärmen behövs för nyp-zoom i bilder. KEEP_TOUCH=0 stänger av touch helt.
+NOTOUCH=/etc/udev/rules.d/98-mediaspelare-notouch.rules
+if [ "${KEEP_TOUCH:-1}" = 0 ]; then
+  cat > "$NOTOUCH" <<'EOF'
 ACTION=="add|change", KERNEL=="event*", ENV{ID_INPUT_TOUCHSCREEN}=="1", ENV{LIBINPUT_IGNORE_DEVICE}="1"
 EOF
-  udevadm control --reload-rules && udevadm trigger --subsystem-match=input || true
+else
+  rm -f "$NOTOUCH"
 fi
+udevadm control --reload-rules && udevadm trigger --subsystem-match=input || true
 
 if [ ! -f "$DEST/backend/.env" ]; then
   cat > "$DEST/backend/.env" <<EOF

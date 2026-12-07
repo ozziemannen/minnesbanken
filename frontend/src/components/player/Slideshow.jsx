@@ -1,8 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { mediaSrc } from "@/lib/api";
 import useVolume from "@/components/player/useVolume";
+import usePinchZoom from "@/components/player/usePinchZoom";
 
 const MOVES = ["zoom_in", "zoom_out", "pan_left", "pan_right", "pan_up", "pan_down", "drift"];
+
+// Each slide is a new instance, so any pinch-zoom starts over when the next picture appears.
+function Slide({ s, i, fade, effect }) {
+  const { ref, handlers } = usePinchZoom(!!s.zoom);
+  return (
+    <div className={`slide-layer${s.zoom ? " slide-zoomable" : ""}`} style={{ animationDuration: `${fade}ms` }}
+      data-testid={`player-slide-${i}`} data-zoom={s.zoom ? "on" : "off"} {...handlers}>
+      <div ref={ref} className="slide-zoom" data-testid={`player-zoom-${i}`}>
+        <img alt="" src={mediaSrc(s.url)} className="slide-img" draggable={false}
+          style={{ animationName: `kb-${effect}`, animationDuration: `${s.duration * 1000 + fade}ms` }} />
+      </div>
+      {s.caption && <div className="slide-caption" data-testid={`player-caption-${i}`}><span>{s.caption}</span></div>}
+    </div>
+  );
+}
 
 export default function Slideshow({ playlist, onEnded, onBlocked, volume, fading }) {
   const slides = playlist.slides;
@@ -46,15 +62,7 @@ export default function Slideshow({ playlist, onEnded, onBlocked, volume, fading
   return (
     <div className="absolute inset-0 bg-black" data-testid="player-slideshow">
       {n > 0 && layers.map((i) => {
-        const s = slides[i % n];
-        const total = s.duration * 1000 + fade;
-        return (
-          <div key={i} className="slide-layer" style={{ animationDuration: `${fade}ms` }} data-testid={`player-slide-${i}`}>
-            <img alt="" src={mediaSrc(s.url)} className="slide-img"
-              style={{ animationName: `kb-${effects[i % effects.length]}`, animationDuration: `${total}ms` }} />
-            {s.caption && <div className="slide-caption" data-testid={`player-caption-${i}`}><span>{s.caption}</span></div>}
-          </div>
-        );
+        return <Slide key={i} i={i} s={slides[i % n]} fade={fade} effect={effects[i % effects.length]} />;
       })}
       {audioUrl && <audio ref={audioRef} src={mediaSrc(audioUrl)} onEnded={mode === "audio" ? onEnded : undefined} onError={mode === "audio" ? onEnded : undefined} data-testid="player-audio" />}
     </div>

@@ -113,12 +113,13 @@ class TestPlaylists:
     def test_crud(self, s, created):
         img, aud = created["media"][0], created["media"][1]
         body = {"name": "TEST_pl", "kind": "slideshow", "audio_id": aud, "length_mode": "images", "transition_ms": 800,
-                "slides": [{"media_id": img, "duration": 1, "effect": "zoom_in"}, {"media_id": img, "duration": 1, "effect": "bogus"}]}
+                "slides": [{"media_id": img, "duration": 1, "effect": "zoom_in", "zoom": True}, {"media_id": img, "duration": 1, "effect": "bogus"}]}
         r = s.post(f"{API}/admin/playlists", json=body)
         assert r.status_code == 200
         p = r.json()
         created["playlists"].append(p["id"])
         assert p["slides"][1]["effect"] == "random" and p["transition_ms"] == 800
+        assert p["slides"][0]["zoom"] is True and p["slides"][1]["zoom"] is False
         body["name"] = "TEST_pl2"; body["length_mode"] = "audio"
         u = s.put(f"{API}/admin/playlists/{p['id']}", json=body).json()
         assert u["name"] == "TEST_pl2"
