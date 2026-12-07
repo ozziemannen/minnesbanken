@@ -18,8 +18,9 @@ Tests: `cd backend && python -m pytest tests -q -n 0` (serial; fixtures delete e
 - Live reader test dialog; shutdown button; reader diagnostics (diagnos.sh, heartbeat chip/antenna/error, lgpio LG_WD fix); Pi 3/4/5 + Bookworm/Trixie install support
 - (2026-12) HDMI mirroring: kiosk.sh lays every extra output on top of the main (DSI) output at 0,0, same mode or scaled; hotplug watcher every 3 s; cage `-m extend`. Simulated only.
 - (2026-12) Pinch-zoom control: browser pinch disabled (`--disable-pinch`, `.player-root{touch-action:none}`); own pinch/pan (usePinchZoom.js, max 4×) only on slides with `zoom: true` (checkbox "Tillåt zoom" per slide, default false); resets on every new slide; idle + video never zoom. Video elements: no PiP/remote playback/controls overlays; Chromium features MediaRouter+GlobalMediaControls off. Context menu blocked on player. install.sh: touch ON by default (`KEEP_TOUCH=0` disables). Tests: 98 passed, iteration_10.
+- (2026-12) Zoom hint: per-slide checkbox "Visa zoomsymbol" (`zoom_hint`, default false, only valid with `zoom`; backend clears it otherwise) shows a small pinch symbol top-right on the slide (not scaled by zoom). Self-tested (pytest + Playwright), no testing agent run.
 ## Not confirmed on real hardware (user must verify)
 - RFID physical reads after antenna fix; transparent cursor; HDMI mirroring; pinch-zoom on the Pi touch display; the "icon when video starts" (cause unknown – ask for photo if still there)
 ## Backlog
 - P1: logo on idle screen
-- P2: "Zoom på för alla" bulk toggle in editor; reset zoom after N seconds without touch
+- P2: "Zoom på för alla" bulk toggle in editor; reset zoom after N seconds without touch; choose corner for the zoom symbol

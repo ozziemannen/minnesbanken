@@ -75,22 +75,30 @@ function SlideRow({ slide, index, total, media, onChange, onMove, onRemove }) {
         <SelectTrigger className="h-10 w-44 bg-[#151D2A]" data-testid={`slide-effect-${index}`}><SelectValue /></SelectTrigger>
         <SelectContent>{EFFECTS.map((e) => <SelectItem key={e.value} value={e.value}>{e.label}</SelectItem>)}</SelectContent>
       </Select>
-      <label className="flex h-10 cursor-pointer items-center gap-2 text-xs text-slate-300" title="Besökaren kan zooma i bilden med två fingrar på skärmen">
-        <Checkbox checked={!!slide.zoom} onCheckedChange={(v) => onChange({ zoom: v === true })} data-testid={`slide-zoom-${index}`}
-          className="h-5 w-5 border-[#2A364F] bg-[#151D2A] data-[state=checked]:border-orange-500 data-[state=checked]:bg-orange-500 data-[state=checked]:text-white" />
-        Tillåt zoom
-      </label>
       <div className="ml-auto flex">
         <MiniBtn disabled={index === 0} onClick={() => onMove(-1)} testid={`slide-up-${index}`}><ArrowUp className="h-4 w-4" /></MiniBtn>
         <MiniBtn disabled={index === total - 1} onClick={() => onMove(1)} testid={`slide-down-${index}`}><ArrowDown className="h-4 w-4" /></MiniBtn>
         <MiniBtn onClick={onRemove} testid={`slide-remove-${index}`}><X className="h-4 w-4" /></MiniBtn>
       </div>
-      <input value={slide.caption || ""} maxLength={140} placeholder="Bildtext (valfri) – visas nedtill på skärmen" data-testid={`slide-caption-${index}`}
-        onChange={(e) => onChange({ caption: e.target.value })}
-        className="h-10 w-full basis-full rounded-md border border-[#2A364F] bg-[#151D2A] px-3 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-orange-500" />
+      <div className="flex basis-full flex-wrap items-center gap-x-5 gap-y-2">
+        <Tick label="Tillåt zoom" title="Besökaren kan zooma i bilden med två fingrar på skärmen" data-testid={`slide-zoom-${index}`} checked={!!slide.zoom}
+          onCheckedChange={(v) => onChange(v === true ? { zoom: true } : { zoom: false, zoom_hint: false })} />
+        <Tick label="Visa zoomsymbol" title="En liten symbol i bildens hörn visar besökaren att bilden går att zooma" data-testid={`slide-zoom-hint-${index}`}
+          checked={!!slide.zoom && !!slide.zoom_hint} disabled={!slide.zoom} onCheckedChange={(v) => onChange({ zoom_hint: v === true })} />
+        <input value={slide.caption || ""} maxLength={140} placeholder="Bildtext (valfri) – visas nedtill på skärmen" data-testid={`slide-caption-${index}`}
+          onChange={(e) => onChange({ caption: e.target.value })}
+          className="h-10 min-w-[220px] flex-1 rounded-md border border-[#2A364F] bg-[#151D2A] px-3 text-sm text-slate-100 outline-none placeholder:text-slate-600 focus:border-orange-500" />
+      </div>
     </div>
   );
 }
+
+const Tick = ({ label, title, ...p }) => (
+  <label title={title} className={`flex h-10 items-center gap-2 text-xs text-slate-300 ${p.disabled ? "opacity-40" : "cursor-pointer"}`}>
+    <Checkbox {...p} className="h-5 w-5 border-[#2A364F] bg-[#151D2A] data-[state=checked]:border-orange-500 data-[state=checked]:bg-orange-500 data-[state=checked]:text-white" />
+    {label}
+  </label>
+);
 
 const MiniBtn = ({ children, testid, ...p }) => (
   <button type="button" data-testid={testid} {...p} className="grid h-10 w-9 place-items-center rounded-md text-slate-400 transition-colors hover:text-orange-400 disabled:opacity-25">{children}</button>
@@ -157,7 +165,7 @@ function SlideshowFields({ d, set, media, byId }) {
         </div>
       </div>
       <MediaPicker open={picking} onClose={() => setPicking(false)} media={media} kind="image" multiple title="Välj bilder"
-        onPick={(ids) => set({ slides: [...d.slides, ...ids.map((id) => ({ media_id: id, duration: 6, effect: "random", caption: "", zoom: false }))] })} />
+        onPick={(ids) => set({ slides: [...d.slides, ...ids.map((id) => ({ media_id: id, duration: 6, effect: "random", caption: "", zoom: false, zoom_hint: false }))] })} />
     </>
   );
 }

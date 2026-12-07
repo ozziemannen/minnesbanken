@@ -16,6 +16,14 @@ function Slide({ s, i, fade, effect }) {
           style={{ animationName: `kb-${effect}`, animationDuration: `${s.duration * 1000 + fade}ms` }} />
       </div>
       {s.caption && <div className="slide-caption" data-testid={`player-caption-${i}`}><span>{s.caption}</span></div>}
+      {s.zoom && s.zoom_hint && (
+        <div className="slide-zoom-hint" data-testid={`player-zoom-hint-${i}`} aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M15.5 3.5h5v5M20.5 3.5l-4.3 4.3M8.5 20.5h-5v-5M3.5 20.5l4.3-4.3" />
+            <circle cx="14.4" cy="9.6" r="1.9" /><circle cx="9.6" cy="14.4" r="1.9" />
+          </svg>
+        </div>
+      )}
     </div>
   );
 }

@@ -70,6 +70,8 @@ på läsaren räknas bara en gång – lyft och lägg tillbaka för att starta o
 ## Zoom med fingrarna
 I en uppspelning kan du kryssa i **Tillåt zoom** för enstaka bilder. Besökaren kan då nypa med två
 fingrar för att zooma (upp till 4×) och dra med ett finger för att flytta den inzoomade bilden.
+Kryssa även i **Visa zoomsymbol** om en liten symbol uppe i bildens högra hörn ska visa besökaren
+att bilden går att zooma.
 Zoomen nollställs varje gång nästa bild visas. Pausbilden och filmer går aldrig att zooma, och
 bilder utan kryss reagerar inte på tryck. Kräver att pekskärmen är på (standard).
 

@@ -360,6 +360,7 @@ class Slide(BaseModel):
     effect: str = "random"
     caption: str = Field(default="", max_length=140)
     zoom: bool = False
+    zoom_hint: bool = False
 
 
 class PlaylistIn(BaseModel):
@@ -384,6 +385,7 @@ def validate_playlist(body: PlaylistIn) -> dict:
     for s in doc["slides"]:
         if s["effect"] not in EFFECTS:
             s["effect"] = "random"
+        s["zoom_hint"] = s["zoom"] and s["zoom_hint"]
     return doc
 
 

@@ -102,6 +102,23 @@ code, .font-mono {
 .player-root video::-internal-media-controls-overlay-cast-button { display: none !important; }
 .slide-zoomable { touch-action: none; }
 .slide-zoom { position: absolute; inset: 0; transform-origin: 0 0; }
+.slide-zoom-hint {
+    position: absolute;
+    top: 3%;
+    right: 2%;
+    height: 8%;
+    min-height: 26px;
+    aspect-ratio: 1 / 1;
+    display: grid;
+    place-items: center;
+    border-radius: 9999px;
+    background: rgba(0, 0, 0, 0.4);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+    color: rgba(255, 255, 255, 0.92);
+    pointer-events: none;
+}
+.slide-zoom-hint svg { width: 58%; height: 58%; animation: zoom-hint-pulse 2.4s ease-in-out 0.6s 2 both; }
+@keyframes zoom-hint-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.18); } }
 
 @keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
 .slide-layer {
