@@ -44,6 +44,11 @@ apply_layout
 
 until curl -s -o /dev/null http://127.0.0.1/api/player/state; do sleep 1; done
 
+# Töm webbläsarens cache vid varje start – annars kan en gammal version av spelaren ligga kvar efter en uppdatering
+PROFILE=/opt/mediaspelare/data/chromium
+CACHE=/opt/mediaspelare/data/chromium-cache
+rm -rf "$CACHE" "$PROFILE/Default/Cache" "$PROFILE/Default/Code Cache"
+
 BROWSER=$(command -v chromium-browser || command -v chromium)
 exec "$BROWSER" \
   --kiosk --noerrdialogs --disable-infobars --no-first-run \
@@ -51,5 +56,5 @@ exec "$BROWSER" \
   --autoplay-policy=no-user-gesture-required \
   --disable-session-crashed-bubble --disable-features=Translate,TouchpadOverscrollHistoryNavigation,MediaRouter,GlobalMediaControls \
   --check-for-update-interval=31536000 --password-store=basic \
-  --user-data-dir=/opt/mediaspelare/data/chromium \
+  --user-data-dir="$PROFILE" --disk-cache-dir="$CACHE" \
   http://127.0.0.1/player

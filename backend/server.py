@@ -1069,4 +1069,4 @@ if FRONTEND_DIR and Path(FRONTEND_DIR).is_dir():
         target = (front / path).resolve()
         if path and target.is_file() and front in target.parents:
             return FileResponse(target)
-        return FileResponse(front / "index.html")
+        return FileResponse(front / "index.html", headers={"Cache-Control": "no-cache"})
