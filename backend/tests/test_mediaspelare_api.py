@@ -96,6 +96,16 @@ class TestMedia:
         r = s.post(f"{API}/admin/media", files={"file": ("TEST_x.txt", b"hi", "text/plain")})
         assert r.status_code == 400
 
+    def test_downscaled_jpeg_keeps_its_colour_profile(self, s, created):
+        from PIL import Image, ImageCms
+        profile = ImageCms.ImageCmsProfile(ImageCms.createProfile("sRGB")).tobytes()
+        buf = io.BytesIO()
+        Image.new("RGB", (3000, 2000), (200, 50, 50)).save(buf, "JPEG", icc_profile=profile)
+        m = s.post(f"{API}/admin/media", files={"file": ("TEST_profile.jpg", buf.getvalue(), "image/jpeg")}).json()
+        created["media"].append(m["id"])
+        got = Image.open(io.BytesIO(requests.get(f"{BASE_URL}{m['url']}").content))
+        assert got.size == (2160, 1440) and got.info.get("icc_profile") == profile
+
     def test_upload_corrupt_image(self, s):
         r = s.post(f"{API}/admin/media", files={"file": ("TEST_bad.png", b"notanimage", "image/png")})
         assert r.status_code == 400

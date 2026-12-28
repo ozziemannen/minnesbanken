@@ -22,6 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 
+import heic
 from localdisk import extract_media, read_backup, write_stream, zip_backup
 from video import build_cmd, is_ready, memory_needed_mb, parse_probe
 
@@ -172,7 +173,7 @@ def shrink_image(path: Path) -> tuple:
         if fixed is not img or fixed.size != img.size:
             if path.suffix.lower() in (".jpg", ".jpeg") and fixed.mode != "RGB":
                 fixed = fixed.convert("RGB")
-            fixed.save(path, quality=90)
+            fixed.save(path, quality=90, icc_profile=img.info.get("icc_profile"))
         return fixed.size
 
 
@@ -191,14 +192,23 @@ async def list_media(_=Depends(require_admin)):
 @api.post("/admin/media")
 async def upload_media(file: UploadFile = File(...), _=Depends(require_admin)):
     ext = Path(file.filename or "").suffix.lower()
-    kind = KIND_BY_EXT.get(ext)
+    kind = "image" if ext in heic.EXTS else KIND_BY_EXT.get(ext)
     if not kind:
         raise HTTPException(status_code=400, detail=f"Filtypen {ext or '?'} stöds inte")
     mid = uuid.uuid4().hex
     dest = MEDIA_DIR / f"{mid}{ext}"
     await run_in_threadpool(write_stream, file.file, dest)
     width = height = None
-    if kind == "image":
+    if ext in heic.EXTS:
+        source, dest = dest, dest.with_suffix(".jpg")
+        try:
+            width, height = await run_in_threadpool(heic.to_jpeg, source, dest, DATA_DIR, mem_available_mb)
+        except Exception as e:
+            dest.unlink(missing_ok=True)
+            raise HTTPException(status_code=400, detail=str(e) if isinstance(e, heic.HeicError) else "Bilden kunde inte läsas")
+        finally:
+            source.unlink(missing_ok=True)
+    elif kind == "image":
         try:
             width, height = await run_in_threadpool(shrink_image, dest)
         except Exception:
@@ -1201,6 +1211,8 @@ async def schedule_loop():
     asyncio.create_task(convert_worker())
     for leftover in DATA_DIR.glob("convert-*.tmp.mp4"):
         leftover.unlink(missing_ok=True)
+    for leftover in DATA_DIR.glob("heic-*"):
+        shutil.rmtree(leftover, ignore_errors=True)
     for m in store.data["media"]:
         mismeasured = m.get("loudness_status") == "done" and m.get("loudness") == 0  # what ffmpeg 5 gave before the fix
         if m["kind"] in ("audio", "video") and (m.get("loudness_status") in (None, "pending") or mismeasured):

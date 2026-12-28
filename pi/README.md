@@ -58,6 +58,7 @@ installera på den nya och återställa under **Inställningar → Säkerhetskop
 ## Användning
 - Anslut till wifi-nätet → admin-sidan öppnas automatiskt (annars `http://10.42.0.1/admin`).
 - **Media**: ladda upp bilder, ljud och video. Stora bilder skalas automatiskt ner till max 2560×1440,
+  iPhone-bilder i HEIC-format görs om till JPG,
   och filmer konverteras automatiskt till skärmens format (se nedan).
 - **Uppspelningar**: bildspel (visningstid + Ken Burns per bild, crossfade, och om ljudet eller bilderna styr längden) eller video.
 - **RFID-taggar**: "Läs in ny tagg" → håll taggen mot läsaren → namnge och koppla till en uppspelning.
@@ -130,6 +131,9 @@ Välj utgång med `sudo raspi-config` → System Options → Audio, och volym me
 ## Prestandatips
 - Video: konverteras automatiskt till H.264 MP4 i 720p, som ger jämnast uppspelning.
 - Bilder: JPG fungerar bäst. Ken Burns körs med GPU-accelererade CSS-transformer.
+- HEIC/HEIF (iPhone): görs om till JPG vid uppladdningen (max 2560×1440), vilket tar några sekunder
+  per bild på en Pi 3. HEIC-originalet sparas inte. Kräver paketet `libheif-examples`, som `install.sh`
+  hämtar när Pi:n har internet – annars står det i slutet av installationen att det saknas.
 
 ## Felsökning
 ```bash

@@ -12,7 +12,7 @@ const FILTERS = [
   { value: "audio", label: "Ljud" },
   { value: "video", label: "Video" },
 ];
-const ACCEPT = ".jpg,.jpeg,.png,.webp,.gif,.mp3,.wav,.ogg,.m4a,.aac,.flac,.mp4,.webm,.mov,.m4v";
+const ACCEPT = ".jpg,.jpeg,.png,.webp,.gif,.heic,.heif,.mp3,.wav,.ogg,.m4a,.aac,.flac,.mp4,.webm,.mov,.m4v";
 
 function Uploader({ onDone }) {
   const ref = useRef(null);
@@ -41,7 +41,7 @@ function Uploader({ onDone }) {
       <input ref={ref} type="file" multiple accept={ACCEPT} className="hidden" onChange={(e) => upload(e.target.files)} data-testid="upload-media-input" />
       {progress ? (
         <div data-testid="upload-progress">
-          <div className="mb-2 flex justify-between text-sm text-slate-300"><span className="truncate">{progress.name} ({progress.n}/{progress.of})</span><span className="font-mono text-orange-400">{progress.pct}%</span></div>
+          <div className="mb-2 flex justify-between text-sm text-slate-300"><span className="truncate">{progress.name} ({progress.n}/{progress.of})</span><span className="font-mono text-orange-400" data-testid="upload-progress-status">{progress.pct === 100 ? "Bearbetas…" : `${progress.pct}%`}</span></div>
           <div className="h-1.5 overflow-hidden rounded-full bg-[#0B0F17]"><div className="h-full bg-orange-500 transition-[width]" style={{ width: `${progress.pct}%` }} /></div>
         </div>
       ) : (
@@ -49,7 +49,7 @@ function Uploader({ onDone }) {
           <UploadCloud className="h-9 w-9 text-orange-400" />
           <div className="flex-1">
             <div className="font-semibold text-slate-100">Ladda upp filer</div>
-            <div className="mt-1 text-xs text-slate-400">Bilder JPG/PNG/WebP · Ljud MP3/WAV/OGG/M4A · Video MP4/MOV/WebM – konverteras automatiskt för skärmen</div>
+            <div className="mt-1 text-xs text-slate-400">Bilder JPG/PNG/WebP/HEIC · Ljud MP3/WAV/OGG/M4A · Video MP4/MOV/WebM – konverteras automatiskt för skärmen</div>
           </div>
           <button onClick={() => ref.current?.click()} data-testid="upload-select-button"
             className="h-11 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-600">Välj filer</button>
@@ -95,7 +95,7 @@ export default function MediaLibrary({ media, reload }) {
   return (
     <div>
       <h1 className="text-2xl font-bold tracking-tight text-slate-100 sm:text-3xl">Media</h1>
-      <p className="mb-6 mt-2 text-sm text-slate-400">Stora bilder skalas automatiskt ner för att Pi:n ska orka Ken Burns-effekterna. Filmer konverteras i bakgrunden till 720p så att de spelas mjukt – originalet sparas.</p>
+      <p className="mb-6 mt-2 text-sm text-slate-400">Stora bilder skalas automatiskt ner för att Pi:n ska orka Ken Burns-effekterna, och iPhone-bilder i HEIC-format görs om till JPG. Filmer konverteras i bakgrunden till 720p så att de spelas mjukt – originalet sparas.</p>
       <Uploader onDone={reload} />
       <div className="mb-5 flex gap-1 overflow-x-auto">
         {FILTERS.map((f) => (
