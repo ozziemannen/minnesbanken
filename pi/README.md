@@ -18,7 +18,7 @@ Installationsskriptet känner själv av vilken modell det är och installerar r�
 | RC522-koppling | pinnarna nedan | samma | samma |
 | Ljud | 3,5 mm / HDMI | 3,5 mm / HDMI | **inget 3,5 mm** – HDMI, USB-ljudkort eller I2S-DAC |
 | Skärmkabel | standard | standard | **smal 22-pinnars DSI-kabel** (följer med Touch Display 2) |
-| Video | H.264 hårdvara, 720p rekommenderas | H.264 hårdvara, 1080p ok | H.264 via CPU, 1080p ok |
+| Video | konverteras automatiskt till 720p – långsamt, 4K kan kräva för mycket minne | konverteras automatiskt | konverteras automatiskt, snabbast |
 | Nätaggregat | 2,5 A | 3 A USB-C | 27 W USB-C (officiellt) |
 
 Säkerhetskopior fungerar mellan alla modeller – byt Pi genom att ladda ner en kopia på den gamla,
@@ -57,7 +57,8 @@ installera på den nya och återställa under **Inställningar → Säkerhetskop
 
 ## Användning
 - Anslut till wifi-nätet → admin-sidan öppnas automatiskt (annars `http://10.42.0.1/admin`).
-- **Media**: ladda upp bilder, ljud och video. Stora bilder skalas automatiskt ner till max 2560×1440.
+- **Media**: ladda upp bilder, ljud och video. Stora bilder skalas automatiskt ner till max 2560×1440,
+  och filmer konverteras automatiskt till skärmens format (se nedan).
 - **Uppspelningar**: bildspel (visningstid + Ken Burns per bild, crossfade, och om ljudet eller bilderna styr längden) eller video.
 - **RFID-taggar**: "Läs in ny tagg" → håll taggen mot läsaren → namnge och koppla till en uppspelning.
 - **Viloläge**: välj stillbild eller videoloop som visas när inget spelas.
@@ -99,11 +100,35 @@ den inbyggda skärmen. Finns ingen DSI-skärm används HDMI-skärmen som huvudsk
 Schemalagd släckning (öppettider) släcker bara den inbyggda skärmens bakgrundsbelysning.
 På Pi 3 kan två skärmar ge hackigare Ken Burns-effekter.
 
+## Automatisk konvertering av film
+Filmer som laddas upp (t.ex. 4K eller 1080p direkt från en telefon) görs om i bakgrunden till det
+skärmen spelar bäst: H.264, högst 1280×720, högst 30 bilder/s, AAC-ljud, MP4. Stående filmer blir
+720×1280, HDR-film (iPhone/Dolby Vision, HDR10) räknas om till vanliga färger, och filmer som redan
+är i rätt format lämnas orörda. Under **Media** visas hur långt konverteringen kommit.
+
+- **Originalet sparas** bredvid den konverterade filen och följer med i säkerhetskopian. Det tar
+  plats: en minut 4K från en telefon är ofta 200–400 MB. Ledigt utrymme visas under Inställningar.
+  Raderar du filmen under Media tas båda filerna bort.
+- **Pausas vid uppspelning**: konverteringen står still medan skärmen spelar något för en besökare
+  och fortsätter när skärmen är i viloläge. Efter en omstart börjar en avbruten konvertering om.
+- **Pausbild och vilofilm** räknas inte som uppspelning, så konverteringen pågår medan de visas.
+  Den körs med lägsta prioritet, men på Pi 3 kan en vilofilm ändå hacka under tiden.
+- **Fram till att den är klar** spelas originalet, om skärmen alls klarar det (4K och HDR gör det
+  oftast inte). Vänta med att visa filmen tills det står "Konverterad".
+- **Befintliga filmer** konverteras automatiskt, en i taget, första gången Pi:n startar efter
+  uppdateringen. **Konvertera om** gör en ny konvertering från originalet.
+- **Tidsåtgång** (grov uppskattning, inte uppmätt på en Pi): på Pi 3 ungefär 3–10 gånger filmens
+  längd för 1080p och 20–30 gånger för 4K. Pi 4 är ungefär dubbelt så snabb och Pi 5 ungefär sex
+  gånger så snabb. Pi:n blir varm under tiden.
+- **Minne**: 1080p behöver cirka 200–300 MB ledigt minne, 4K cirka 300 MB och 4K HDR cirka 500 MB.
+  Räcker inte minnet (troligt för 4K HDR på Pi 3 med 1 GB) startar konverteringen inte, och det står
+  varför under Media. Spela då in i 1080p, eller konvertera filmen på en dator först.
+
 ## Ljud
 Välj utgång med `sudo raspi-config` → System Options → Audio, och volym med `alsamixer`.
 
 ## Prestandatips
-- Video: H.264 MP4 i 720p ger jämnast uppspelning.
+- Video: konverteras automatiskt till H.264 MP4 i 720p, som ger jämnast uppspelning.
 - Bilder: JPG fungerar bäst. Ken Burns körs med GPU-accelererade CSS-transformer.
 
 ## Felsökning

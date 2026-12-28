@@ -3,6 +3,7 @@ import { UploadCloud, Trash2, Music, Film, Image as ImageIcon } from "lucide-rea
 import { toast } from "sonner";
 import { api, errMsg, formatSize, mediaSrc } from "@/lib/api";
 import Confirm from "@/components/admin/Confirm";
+import ConvertStatus from "@/components/admin/ConvertStatus";
 import { IconBtn } from "@/components/admin/Playlists";
 
 const FILTERS = [
@@ -48,7 +49,7 @@ function Uploader({ onDone }) {
           <UploadCloud className="h-9 w-9 text-orange-400" />
           <div className="flex-1">
             <div className="font-semibold text-slate-100">Ladda upp filer</div>
-            <div className="mt-1 text-xs text-slate-400">Bilder JPG/PNG/WebP · Ljud MP3/WAV/OGG/M4A · Video MP4/WebM (H.264 rekommenderas för Pi 3)</div>
+            <div className="mt-1 text-xs text-slate-400">Bilder JPG/PNG/WebP · Ljud MP3/WAV/OGG/M4A · Video MP4/MOV/WebM – konverteras automatiskt för skärmen</div>
           </div>
           <button onClick={() => ref.current?.click()} data-testid="upload-select-button"
             className="h-11 rounded-full bg-orange-500 px-5 text-sm font-semibold text-white transition-colors hover:bg-orange-600">Välj filer</button>
@@ -94,7 +95,7 @@ export default function MediaLibrary({ media, reload }) {
   return (
     <div>
       <h1 className="text-2xl font-bold tracking-tight text-slate-100 sm:text-3xl">Media</h1>
-      <p className="mb-6 mt-2 text-sm text-slate-400">Stora bilder skalas automatiskt ner för att Pi:n ska orka Ken Burns-effekterna.</p>
+      <p className="mb-6 mt-2 text-sm text-slate-400">Stora bilder skalas automatiskt ner för att Pi:n ska orka Ken Burns-effekterna. Filmer konverteras i bakgrunden till 720p så att de spelas mjukt – originalet sparas.</p>
       <Uploader onDone={reload} />
       <div className="mb-5 flex gap-1 overflow-x-auto">
         {FILTERS.map((f) => (
@@ -117,6 +118,7 @@ export default function MediaLibrary({ media, reload }) {
                   <div className="truncate text-sm text-slate-200">{m.name}</div>
                   <div className="font-mono text-[0.68rem] text-slate-500">{formatSize(m.size)}{m.width ? ` · ${m.width}×${m.height}` : ""}</div>
                   {m.kind !== "image" && <Loudness m={m} onRemeasure={() => api.post(`/admin/media/${m.id}/measure`).then(reload).catch((e) => toast.error(errMsg(e)))} />}
+                  {m.kind === "video" && <ConvertStatus m={m} onConvert={() => api.post(`/admin/media/${m.id}/convert`).then(reload).catch((e) => toast.error(errMsg(e)))} />}
                 </div>
                 <Confirm title={`Radera "${m.name}"?`} text="Filen tas även bort från uppspelningar som använder den." onConfirm={() => remove(m)}>
                   <IconBtn testid={`media-delete-${m.id}`} title="Radera" danger><Trash2 className="h-4 w-4" /></IconBtn>

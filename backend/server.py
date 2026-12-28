@@ -1,10 +1,12 @@
 import asyncio
+import contextlib
 import io
 import json
 import logging
 import os
 import re
 import shutil
+import signal
 import time
 import uuid
 from datetime import date, datetime, timedelta, timezone
@@ -21,6 +23,7 @@ from starlette.concurrency import run_in_threadpool
 from starlette.middleware.cors import CORSMiddleware
 
 from localdisk import extract_media, read_backup, write_stream, zip_backup
+from video import build_cmd, is_ready, memory_needed_mb, parse_probe
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / ".env")
@@ -91,6 +94,8 @@ state = {"status": "idle", "playlist_id": None, "tag_uid": None, "session": 0, "
 learn = {"active": False, "expires": 0.0, "captured_uid": None}
 readtest = {"expires": 0.0, "started": 0.0, "seq": 0, "events": []}
 rfid = {"last_heartbeat": 0.0, "last_scan": None, "chip": None, "error": None, "reads": 0, "antenna": None}
+player = {"seen": 0.0}
+convert_now = {"id": None, "pct": None, "paused": False, "proc": None, "cancelled": False}
 login_fails: dict = {}
 
 app = FastAPI()
@@ -171,9 +176,16 @@ def shrink_image(path: Path) -> tuple:
         return fixed.size
 
 
+def media_out(m: dict) -> dict:
+    out = {**m, "url": f"/api/media/{m['filename']}"}
+    if convert_now["id"] == m["id"]:
+        out["converting"] = {"pct": convert_now["pct"], "paused": convert_now["paused"]}
+    return out
+
+
 @api.get("/admin/media")
 async def list_media(_=Depends(require_admin)):
-    return [{**m, "url": f"/api/media/{m['filename']}"} for m in reversed(store.data["media"])]
+    return [media_out(m) for m in reversed(store.data["media"])]
 
 
 @api.post("/admin/media")
@@ -196,11 +208,15 @@ async def upload_media(file: UploadFile = File(...), _=Depends(require_admin)):
            "width": width, "height": height, "created_at": now_iso()}
     if kind in ("audio", "video"):
         doc["loudness_status"] = "pending"
+    if kind == "video":
+        doc["convert_status"] = "pending"
     store.data["media"].append(doc)
     store.save()
     if kind in ("audio", "video"):
         enqueue_measure(mid)
-    return {**doc, "url": f"/api/media/{doc['filename']}"}
+    if kind == "video":
+        convert_queue.put_nowait(mid)
+    return media_out(doc)
 
 
 # ---------- loudness measurement (EBU R128) ----------
@@ -228,8 +244,9 @@ async def measure(path: Path) -> tuple:
     exe = ffmpeg_bin()
     if not exe:
         return "unavailable", None
+    # framelog=verbose: understood by ffmpeg 5 (Bookworm) and 7 (Trixie); "quiet" breaks the filter on ffmpeg 5
     proc = await asyncio.create_subprocess_exec(
-        exe, "-hide_banner", "-nostats", "-i", str(path), "-vn", "-af", "ebur128=framelog=quiet", "-f", "null", "-",
+        exe, "-hide_banner", "-nostats", "-i", str(path), "-vn", "-af", "ebur128=framelog=verbose", "-f", "null", "-",
         stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.PIPE)
     try:
         _, err = await asyncio.wait_for(proc.communicate(), timeout=600)
@@ -237,7 +254,7 @@ async def measure(path: Path) -> tuple:
         proc.kill()
         return "failed", None
     found = re.findall(r"I:\s+(-?[\d.]+) LUFS", err.decode(errors="ignore"))
-    if not found:
+    if proc.returncode != 0 or not found:
         return ("none" if b"does not contain any stream" in err or b"matches no streams" in err else "failed"), None
     lufs = float(found[-1])
     return ("none", None) if lufs <= -69 else ("done", lufs)
@@ -299,13 +316,174 @@ async def auto_level(_=Depends(require_admin)):
     return {"changed": changed}
 
 
+# ---------- video conversion (uploads are adapted to the screen; the original file is kept) ----------
+convert_queue: asyncio.Queue = asyncio.Queue()
+tonemap_ok: dict = {}
+
+
+async def ffmpeg_text(*args: str, timeout: float = 120) -> str:
+    proc = await asyncio.create_subprocess_exec(*args, stdin=asyncio.subprocess.DEVNULL,
+                                                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.STDOUT)
+    try:
+        out, _ = await asyncio.wait_for(proc.communicate(), timeout=timeout)
+    except asyncio.TimeoutError:
+        proc.kill()
+        return ""
+    return out.decode(errors="ignore")
+
+
+async def can_tonemap(exe: str) -> bool:
+    if exe not in tonemap_ok:
+        filters = await ffmpeg_text(exe, "-hide_banner", "-filters")
+        tonemap_ok[exe] = " zscale " in filters and " tonemap " in filters
+    return tonemap_ok[exe]
+
+
+def mem_available_mb() -> Optional[int]:
+    try:
+        for line in Path("/proc/meminfo").read_text().splitlines():
+            if line.startswith("MemAvailable:"):
+                return int(line.split()[1]) // 1024
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def convert_result(mid: str, status: str, error: Optional[str] = None, **fields):
+    m = store.find("media", "id", mid)
+    if m:
+        m.update(convert_status=status, convert_error=error, **fields)
+        store.save()
+
+
+async def tail(stream, keep: int = 2000) -> bytes:
+    buf = b""
+    while chunk := await stream.read(65536):
+        buf = (buf + chunk)[-keep:]
+    return buf
+
+
+async def pause_while_playing(proc):
+    """The conversion must never make a visitor's playback stutter: it sleeps while the screen plays."""
+    paused = False
+    with contextlib.suppress(ProcessLookupError):
+        while True:
+            busy = state["status"] == "playing" and time.time() - player["seen"] < 10
+            if busy != paused:
+                proc.send_signal(signal.SIGSTOP if busy else signal.SIGCONT)
+                paused = convert_now["paused"] = busy
+            await asyncio.sleep(1)
+
+
+async def run_ffmpeg(cmd: list, duration: Optional[float]) -> tuple:
+    proc = await asyncio.create_subprocess_exec(*cmd, stdin=asyncio.subprocess.DEVNULL,
+                                                stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+    convert_now["proc"] = proc
+    with contextlib.suppress(OSError):
+        os.setpriority(os.PRIO_PROCESS, proc.pid, 19)
+        Path(f"/proc/{proc.pid}/oom_score_adj").write_text("1000")  # if memory runs out, this is what gets stopped
+    errors = asyncio.create_task(tail(proc.stderr))
+    pauser = asyncio.create_task(pause_while_playing(proc))
+    try:
+        async for raw in proc.stdout:
+            line = raw.decode(errors="ignore").strip()
+            if duration and line.startswith("out_time_us=") and line[12:].isdigit():
+                convert_now["pct"] = min(99, int(int(line[12:]) / 1e4 / duration))
+        return await proc.wait(), (await errors).decode(errors="ignore")
+    finally:
+        pauser.cancel()
+        convert_now["proc"] = None
+
+
+async def convert_one(mid: str):
+    m = store.find("media", "id", mid)
+    if not m or m["kind"] != "video" or m.get("convert_status") != "pending":
+        return
+    convert_now.update(id=mid, pct=None, paused=False, cancelled=False)
+    exe = ffmpeg_bin()
+    if not exe:
+        return convert_result(mid, "unavailable")
+    src = MEDIA_DIR / (m.get("original") or m["filename"])
+    info = parse_probe(await ffmpeg_text(exe, "-hide_banner", "-i", str(src)))
+    if convert_now["cancelled"]:
+        return
+    if not info:
+        return convert_result(mid, "failed", "Filen kunde inte läsas som video")
+    if is_ready(info, src.suffix.lower()):
+        return convert_result(mid, "ok", width=info["width"], height=info["height"])
+    free = shutil.disk_usage(DATA_DIR).free
+    if free < (info["duration"] or 60) * 0.8e6 + 300e6:
+        return convert_result(mid, "failed", f"Ont om lagringsutrymme ({free / 1e9:.1f} GB ledigt)")
+    avail = mem_available_mb()
+    if avail is not None and avail < memory_needed_mb(info):
+        return convert_result(mid, "failed", f"För lite ledigt minne för en film i {info['width']}×{info['height']}. "
+                                             "Spela in i lägre upplösning eller konvertera filmen på en dator först.")
+    tmp = DATA_DIR / f"convert-{uuid.uuid4().hex}.tmp.mp4"
+    try:
+        code, errors = await run_ffmpeg(build_cmd(exe, str(src), str(tmp), info, await can_tonemap(exe)), info["duration"])
+        out = parse_probe(await ffmpeg_text(exe, "-hide_banner", "-i", str(tmp))) if code == 0 else None
+        m = store.find("media", "id", mid)
+        if convert_now["cancelled"] or not m:
+            return
+        if not out:
+            logger.warning("Konvertering misslyckades för %s (kod %s): %s", m["name"], code, errors[-500:])
+            reason = "Minnet tog slut under konverteringen" if code == -signal.SIGKILL else "Filen kunde inte konverteras"
+            return convert_result(mid, "failed", reason)
+        final = MEDIA_DIR / f"{uuid.uuid4().hex}.mp4"
+        os.replace(tmp, final)
+        previous = m["filename"] if m.get("original") else None
+        if not previous:
+            m.update(original=m["filename"], original_size=m["size"])
+        m.update(filename=final.name, size=final.stat().st_size, width=out["width"], height=out["height"],
+                 original_width=info["width"], original_height=info["height"], convert_status="done", convert_error=None)
+        store.save()
+        if previous:
+            (MEDIA_DIR / previous).unlink(missing_ok=True)
+    finally:
+        tmp.unlink(missing_ok=True)
+
+
+async def convert_worker():
+    while True:
+        mid = await convert_queue.get()
+        try:
+            await convert_one(mid)
+        except Exception as e:
+            logger.error("Fel i videokonverteringen: %s", e)
+            convert_result(mid, "failed", "Filen kunde inte konverteras")
+        finally:
+            convert_now.update(id=None, pct=None, paused=False, proc=None, cancelled=False)
+
+
+def cancel_convert(mid: Optional[str] = None):
+    if convert_now["id"] and mid in (None, convert_now["id"]):
+        convert_now["cancelled"] = True
+        if convert_now["proc"]:
+            with contextlib.suppress(ProcessLookupError):
+                convert_now["proc"].kill()
+
+
+@api.post("/admin/media/{media_id}/convert")
+async def reconvert(media_id: str, _=Depends(require_admin)):
+    m = store.find("media", "id", media_id)
+    if not m or m["kind"] != "video":
+        raise HTTPException(status_code=404, detail="Hittades inte")
+    if m.get("convert_status") != "pending":
+        m.update(convert_status="pending", convert_error=None)
+        store.save()
+        convert_queue.put_nowait(media_id)
+    return {"ok": True}
+
+
 @api.delete("/admin/media/{media_id}")
 async def delete_media(media_id: str, _=Depends(require_admin)):
     m = store.find("media", "id", media_id)
     if not m:
         raise HTTPException(status_code=404, detail="Hittades inte")
+    cancel_convert(media_id)
     store.data["media"].remove(m)
-    (MEDIA_DIR / m["filename"]).unlink(missing_ok=True)
+    for name in filter(None, (m["filename"], m.get("original"))):
+        (MEDIA_DIR / name).unlink(missing_ok=True)
     for p in store.data["playlists"]:
         p["slides"] = [s for s in p["slides"] if s["media_id"] != media_id]
         if p.get("audio_id") == media_id:
@@ -565,6 +743,7 @@ def idle_info() -> Optional[dict]:
 
 @api.get("/player/state")
 async def player_state():
+    player["seen"] = time.time()
     return {"status": state["status"], "session": state["session"], "playlist": resolved_playlist(state["playlist_id"]),
             "idle": idle_info(), "volume": settings["volume"], "screen_off": is_closed()}
 
@@ -640,6 +819,15 @@ def loudness_from_backup(m: dict, kind: str) -> dict:
     return {"loudness_status": "pending"}
 
 
+def convert_from_backup(m: dict, kind: str) -> dict:
+    if kind != "video":
+        return {}
+    if m.get("convert_status") == "done" and m.get("original"):
+        size = {k: m.get(k) if isinstance(m.get(k), int) else None for k in ("original_size", "original_width", "original_height")}
+        return {"convert_status": "done", "original": m["original"], **size}
+    return {"convert_status": "ok" if m.get("convert_status") == "ok" else "pending"}
+
+
 def clean_backup(meta: dict) -> dict:
     media = []
     for m in meta["media"]:
@@ -647,7 +835,7 @@ def clean_backup(meta: dict) -> dict:
         if kind and isinstance(m.get("id"), str):
             media.append({"id": m["id"], "filename": m["filename"], "name": str(m.get("name") or m["filename"]), "kind": kind,
                           "size": m.get("size"), "width": m.get("width"), "height": m.get("height"), "created_at": m.get("created_at"),
-                          **loudness_from_backup(m, kind)})
+                          **loudness_from_backup(m, kind), **convert_from_backup(m, kind)})
     kinds = {m["id"]: m["kind"] for m in media}
     playlists = []
     for p in meta["playlists"]:
@@ -707,7 +895,9 @@ async def restore(file: UploadFile = File(...), _=Depends(require_admin)):
         except Exception:
             raise HTTPException(status_code=400, detail="Filen är ingen giltig säkerhetskopia")
         try:
-            await run_in_threadpool(extract_media, tmp, MEDIA_DIR, {m["filename"] for m in meta["media"]})
+            cancel_convert()
+            files = {name for m in meta["media"] for name in (m["filename"], m.get("original")) if name}
+            await run_in_threadpool(extract_media, tmp, MEDIA_DIR, files)
         except Exception:
             raise HTTPException(status_code=400, detail="Mediafilerna kunde inte packas upp – inget ändrades")
     finally:
@@ -719,6 +909,8 @@ async def restore(file: UploadFile = File(...), _=Depends(require_admin)):
     for m in meta["media"]:
         if m.get("loudness_status") == "pending":
             enqueue_measure(m["id"])
+        if m.get("convert_status") == "pending":
+            convert_queue.put_nowait(m["id"])
     return {"media": len(meta["media"]), "playlists": len(meta["playlists"]), "tags": len(meta["tags"])}
 
 
@@ -1006,9 +1198,22 @@ async def schedule_loop():
             await asyncio.sleep(15)
     asyncio.create_task(loop())
     asyncio.create_task(loudness_worker())
+    asyncio.create_task(convert_worker())
+    for leftover in DATA_DIR.glob("convert-*.tmp.mp4"):
+        leftover.unlink(missing_ok=True)
     for m in store.data["media"]:
-        if m["kind"] in ("audio", "video") and m.get("loudness_status") in (None, "pending"):
+        mismeasured = m.get("loudness_status") == "done" and m.get("loudness") == 0  # what ffmpeg 5 gave before the fix
+        if m["kind"] in ("audio", "video") and (m.get("loudness_status") in (None, "pending") or mismeasured):
+            m["loudness_status"] = "pending"
             enqueue_measure(m["id"])
+        if m["kind"] == "video" and m.get("convert_status") in (None, "pending", "unavailable"):
+            m["convert_status"] = "pending"
+            convert_queue.put_nowait(m["id"])
+
+
+@app.on_event("shutdown")
+async def stop_conversion():
+    cancel_convert()
 
 
 @api.put("/admin/schedule")

@@ -37,13 +37,14 @@ def zip_backup(meta: dict, media_dir: Path):
         z.writestr("backup.json", json.dumps(meta, ensure_ascii=False, indent=1))
         yield sink.pop()
         for m in meta["media"]:
-            path = media_dir / m["filename"]
-            if not path.is_file():
-                continue
-            with z.open(f"media/{m['filename']}", "w", force_zip64=True) as dst, path.open("rb") as src:
-                while chunk := src.read(1024 * 1024):
-                    dst.write(chunk)
-                    yield sink.pop()
+            for name in filter(None, (m["filename"], m.get("original"))):
+                path = media_dir / name
+                if not path.is_file():
+                    continue
+                with z.open(f"media/{name}", "w", force_zip64=True) as dst, path.open("rb") as src:
+                    while chunk := src.read(1024 * 1024):
+                        dst.write(chunk)
+                        yield sink.pop()
     yield sink.pop()
 
 
@@ -55,6 +56,10 @@ def read_backup(zip_path: Path) -> dict:
         if not isinstance(meta.get(key), list):
             raise ValueError(f"backup.json saknar {key}")
     meta["media"] = [m for m in meta["media"] if SAFE_NAME.fullmatch(m.get("filename", "")) and f"media/{m['filename']}" in names]
+    for m in meta["media"]:
+        original = m.get("original")
+        if not (isinstance(original, str) and SAFE_NAME.fullmatch(original) and f"media/{original}" in names):
+            m["original"] = None
     return meta
 
 

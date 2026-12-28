@@ -43,12 +43,12 @@ usermod -aG spi,gpio,video,audio,render,input "$APP_USER"
 
 echo "==> Filer"
 mkdir -p "$DEST/backend" "$DEST/data/media"
-cp "$SRC/backend/server.py" "$SRC/backend/localdisk.py" "$DEST/backend/"
+cp "$SRC/backend/server.py" "$SRC/backend/localdisk.py" "$SRC/backend/video.py" "$DEST/backend/"
 cp "$SRC/pi/rfid_reader.py" "$SRC/pi/kiosk.sh" "$DEST/"
 chmod +x "$DEST/kiosk.sh"
 rm -rf "$DEST/www" && cp -r "$SRC/pi/www" "$DEST/www"
 # Ta bort Windows-radslut (CRLF) om filerna passerat en Windows-dator
-sed -i 's/\r$//' "$DEST/kiosk.sh" "$DEST/rfid_reader.py" "$DEST/backend/server.py" "$DEST/backend/localdisk.py"
+sed -i 's/\r$//' "$DEST/kiosk.sh" "$DEST/rfid_reader.py" "$DEST/backend/server.py" "$DEST/backend/localdisk.py" "$DEST/backend/video.py"
 echo "ROTATE=$ROTATE" > "$DEST/kiosk.conf"
 python3 "$SRC/pi/make_cursor.py" "$DEST/cursors"
 # Pekskärmen behövs för nyp-zoom i bilder. KEEP_TOUCH=0 stänger av touch helt.

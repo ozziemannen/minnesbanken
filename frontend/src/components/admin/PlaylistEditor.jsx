@@ -209,7 +209,7 @@ export default function PlaylistEditor({ initial, media, volume, onClose, onSave
               <label className="label-mono mb-2 block">Video</label>
               <Select value={d.video_id || ""} onValueChange={(v) => set({ video_id: v, ...autoLevel(byId[v]) })}>
                 <SelectTrigger className="h-11 bg-[#0B0F17]" data-testid="playlist-video-select"><SelectValue placeholder="Välj videofil…" /></SelectTrigger>
-                <SelectContent>{videos.map((v) => <SelectItem key={v.id} value={v.id}>{v.name}</SelectItem>)}</SelectContent>
+                <SelectContent>{videos.map((v) => <SelectItem key={v.id} value={v.id}>{v.name}{v.convert_status === "pending" ? " (konverteras)" : ""}</SelectItem>)}</SelectContent>
               </Select>
               {!videos.length && <p className="mt-2 text-xs text-slate-500">Ladda upp en video under fliken Media först.</p>}
             </div>
